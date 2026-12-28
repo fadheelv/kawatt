@@ -43,7 +43,7 @@ export function Alerts() {
             closed, or went silent.
           </p>
         </PageTitle>
-        <div className="mb-8 flex flex-wrap items-end gap-4">
+        <div className="mb-8 grid items-end gap-x-4 gap-y-3 sm:grid-cols-[15rem_15rem_auto] sm:justify-start">
           <Filter label="Machine" value={machine ?? ''} onChange={(v) => choose('machine', v)}>
             <option value="">All machines</option>
             {machines
@@ -66,7 +66,7 @@ export function Alerts() {
             <button
               type="button"
               onClick={() => setParams({}, { replace: true })}
-              className="cursor-pointer py-2 underline underline-offset-4"
+              className="cursor-pointer justify-self-start py-2 font-medium underline underline-offset-4"
             >
               Clear filters
             </button>
@@ -167,15 +167,27 @@ function Filter(props: {
   children: ReactNode
 }) {
   return (
-    <label className="text-sm">
+    <label className="min-w-0 text-sm font-medium">
       {props.label}
-      <select
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-        className="mt-1 block min-w-44 rounded-md border border-line-dark bg-paper px-3 py-2 text-base"
-      >
-        {props.children}
-      </select>
+      <span className="relative mt-1.5 block">
+        <select
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+          className="h-11 w-full cursor-pointer appearance-none truncate rounded-md border border-line-dark bg-paper pr-10 pl-3 text-base font-normal hover:border-ink"
+        >
+          {props.children}
+        </select>
+        <svg
+          viewBox="0 0 12 12"
+          className="pointer-events-none absolute top-1/2 right-3.5 size-3 -translate-y-1/2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          aria-hidden="true"
+        >
+          <path d="M1.5 4 6 8.5 10.5 4" />
+        </svg>
+      </span>
     </label>
   )
 }

@@ -47,7 +47,8 @@ test('a visitor can follow a machine from the overview to its data', async ({ pa
   await checkPage(page)
 
   await page.getByRole('link', { name: 'How it works' }).click()
-  await expect(page.getByTestId('worked-example')).toBeVisible()
+  // Always there. The worked example is not: on some days of the replay no machine runs.
+  await expect(page.getByText('Readings stored')).toBeVisible()
   await checkPage(page)
 
   await page.getByRole('link', { name: 'About the data' }).click()
