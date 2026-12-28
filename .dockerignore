@@ -1,7 +1,6 @@
 **
 !backend
 !replayer
-!deploy
 **/.env*
 **/.venv
 **/__pycache__

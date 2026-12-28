@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -18,6 +19,7 @@ from kawatt.schemas import (
     Summary,
 )
 from kawatt.services import read
+from kawatt.services.playback import advance
 
 router = APIRouter(tags=["read"])
 Sessions = Annotated[sessionmaker[Session], Depends(get_sessions)]
@@ -37,6 +39,9 @@ Time = Annotated[AwareDatetime, AfterValidator(_usual_year)]
 def get_summary(
     sessions: Sessions, settings: Annotated[Settings, Depends(get_settings)]
 ) -> Summary:
+    if settings.replay_on_visit:
+        with sessions.begin() as session:
+            advance(session, datetime.now(UTC))
     with sessions() as session:
         return read.summary(session, settings.tariff_idr_per_kwh)
 

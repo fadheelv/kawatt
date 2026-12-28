@@ -135,7 +135,8 @@ def prepare(raw: Path) -> None:
     demo = minutes[(minutes.ts >= DEMO_START) & (minutes.ts < DEMO_END)]
     write_json(machines, ROOT / "backend/data/machines.json")
     write_csv(slots[slots.ts < DEMO_START], ROOT / "backend/data/history_slots.csv.gz")
-    write_csv(demo.sort_values(["ts", "machine"]), ROOT / "replayer/data/demo_minutes.csv.gz")
+    demo = demo.sort_values(["ts", "machine"])
+    write_csv(demo, ROOT / "replayer/replayer/data/demo_minutes.csv.gz")
     write_csv(slots, ROOT / "analysis/out/slots.csv.gz")
     write_json({s: r[2] for s, r in results.items()}, ROOT / "analysis/reports/data_quality.json")
 

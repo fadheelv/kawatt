@@ -3,7 +3,7 @@ import type { Summary } from '../lib/api'
 import { formatFactoryTime } from '../lib/format'
 import { useSource } from '../lib/source'
 
-const USUAL_START_MS = 3 * 60_000
+const USUAL_START_MS = 60_000
 
 export function StateNotice({ summary, failed }: { summary?: Summary; failed: boolean }) {
   const saved = useSource() === 'snapshot'
@@ -20,7 +20,7 @@ export function StateNotice({ summary, failed }: { summary?: Summary; failed: bo
   else if (saved && time)
     text = late
       ? `The live demo isn't available right now. This is a snapshot from ${time}.`
-      : `The live demo is starting, which takes about a minute. This is a snapshot from ${time}.`
+      : `The live demo is starting. This is a snapshot from ${time}.`
   else if (summary?.state === 'stopped' && time) text = `Demo paused. Last data: ${time}`
   return (
     <div role="status">

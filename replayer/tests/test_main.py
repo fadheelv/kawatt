@@ -4,16 +4,9 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from replayer.main import (
-    SHOWN_FROM,
-    Batch,
-    RejectedError,
-    RunReplaced,
-    batches,
-    load_readings,
-    replay,
-)
+from replayer.main import RejectedError, RunReplaced, replay
 from replayer.scenarios import Reading, apply_scenarios
+from replayer.schedule import SHOWN_FROM, Batch, batches, load_readings
 
 T0 = datetime(2018, 3, 28, 12, tzinfo=UTC)
 STEP = timedelta(minutes=15)

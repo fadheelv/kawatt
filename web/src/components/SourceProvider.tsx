@@ -5,8 +5,8 @@ import { SourceContext, type Source } from '../lib/source'
 const PATIENCE_MS = 2500
 
 /**
- * The free server sleeps when nobody visits and needs about a minute to start.
- * Until its replay runs, visitors see a snapshot. After that the page stays with live data.
+ * The free server and its database sleep when nobody visits.
+ * Until the replay runs, visitors see a snapshot. After that the page stays with live data.
  */
 export function SourceProvider({ children }: { children: ReactNode }) {
   const { data, isError } = useLiveSummary()

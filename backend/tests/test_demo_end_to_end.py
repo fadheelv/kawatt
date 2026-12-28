@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
-from replayer.main import END, START, batches, load_readings, replay
-from replayer.scenarios import apply_scenarios
+from replayer.main import replay
+from replayer.schedule import START, demo_batches
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -22,10 +22,6 @@ pytestmark = pytest.mark.slow
 
 def local(day: int, hour: int, month: int = 3) -> datetime:
     return datetime(2018, month, day, hour, tzinfo=ZoneInfo("America/Sao_Paulo"))
-
-
-def demo_batches():
-    return batches(apply_scenarios(load_readings()), START, END)
 
 
 @pytest.fixture(scope="module")

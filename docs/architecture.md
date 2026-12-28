@@ -23,6 +23,8 @@
 
 **A new run deletes the previous one.** The demo restarts about every 35 minutes. This keeps the database small, and a replayer that was replaced gets `409` instead of mixing its data into the new run. History from before the demo is a separate run that stays.
 
+**On free hosting, visits move the replay.** There is no background worker, so `GET /summary` first stores the batches that became due, through the same ingestion code. A `GET` that writes is unusual. It is safe here because the elapsed time decides how much is stored, not the number of requests. See [deployment.md](deployment.md).
+
 **The web app polls.** Data changes every five seconds, so a WebSocket would add connection handling without a visible benefit. Polling stops in hidden tabs.
 
 **The usual power is a median.** It comes from the last 480 slots in which the machine ran. The limit is the higher of 15% above the median and three times the normal variation. High slots don't count toward the median until an alert has lasted three days, when the new level is probably permanent.

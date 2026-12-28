@@ -193,6 +193,7 @@ source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
+    { name = "kawatt-replayer" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "sqlalchemy" },
@@ -203,7 +204,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx2" },
-    { name = "kawatt-replayer" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -212,6 +212,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "kawatt-replayer", directory = "../replayer" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.4" },
     { name = "sqlalchemy", specifier = ">=2.0" },
@@ -222,7 +223,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2", specifier = ">=2.18.2" },
-    { name = "kawatt-replayer", editable = "../replayer" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.6" },
 ]
@@ -230,7 +230,7 @@ dev = [
 [[package]]
 name = "kawatt-replayer"
 version = "0.1.0"
-source = { editable = "../replayer" }
+source = { directory = "../replayer" }
 dependencies = [
     { name = "httpx" },
     { name = "tzdata" },

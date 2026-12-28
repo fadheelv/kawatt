@@ -15,6 +15,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["replayer"]
 
+# The backend installs this package, so changes here must reach its copy.
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "replayer/**" }]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib"

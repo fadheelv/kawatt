@@ -88,19 +88,25 @@ def settings() -> Settings:
     return make_settings()
 
 
+@pytest.fixture(name="make_settings")
+def _make_settings():
+    return make_settings
+
+
 @pytest.fixture(scope="module")
 def settings_for_module() -> Settings:
     return make_settings()
 
 
-def make_settings() -> Settings:
-    return Settings(
+def make_settings(**changes) -> Settings:
+    values = dict(
         _env_file=None,
         database_url=TEST_URL,
         ingest_api_key=API_KEY,
         web_origin="https://kawatt.test",
         tariff_idr_per_kwh=None,
     )
+    return Settings(**values | changes)
 
 
 class SharedSession:

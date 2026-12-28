@@ -5,7 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from kawatt.models import Alert, EnergySlot, Machine, ReplayRun
-from kawatt.seed import DATA_DIR, seed
+from kawatt.seed import DATA_DIR, forget_replay, seed
+from kawatt.services.ingest import start_run
 
 T0 = datetime(2018, 3, 26, 12, tzinfo=UTC)
 
@@ -50,3 +51,10 @@ def test_second_open_all_sensors_alert_is_rejected(session):
     session.add(Alert(run_id=run.id, kind="offline", opened_at=T0))
     with pytest.raises(IntegrityError, match="uq_alerts_open"):
         session.flush()
+
+
+def test_a_deploy_leaves_no_replay_of_older_rules(session):
+    seed(session, DATA_DIR)
+    start_run(session, datetime(2018, 3, 26, 12, tzinfo=UTC))
+    forget_replay(session)
+    assert session.scalars(select(ReplayRun.kind)).all() == ["history"]

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["sin1"],
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ]",
+  "functions": {
+    "kawatt/server.py": { "excludeFiles": "tests/**" }
+  }
+}

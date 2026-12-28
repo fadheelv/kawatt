@@ -8,7 +8,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     database_url: str
-    ingest_api_key: str = Field(min_length=16)
+    # Without a key, nobody can send readings.
+    ingest_api_key: str | None = Field(default=None, min_length=16)
+    replay_on_visit: bool = False
     web_origin: str = "http://localhost:5174"
     tariff_idr_per_kwh: float | None = Field(default=None, gt=0)
 

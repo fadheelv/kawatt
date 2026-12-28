@@ -18,7 +18,9 @@ services:
       retries: 30
 
   api:
-    build: backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql://kawatt:${POSTGRES_PASSWORD:-kawatt}@db:5432/kawatt
       INGEST_API_KEY: ${INGEST_API_KEY:-local-development-key}

@@ -19,6 +19,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_middleware(CORSMiddleware, allow_origins=[settings.web_origin], allow_methods=["GET"])
-    app.include_router(ingest.router)
+    if settings.ingest_api_key:
+        app.include_router(ingest.router)
     app.include_router(read.router)
     return app

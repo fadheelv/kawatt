@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -49,6 +49,14 @@ def seed(session: Session, data_dir: Path) -> None:
             row["run_id"] = history.id
         for i in range(0, len(rows), CHUNK):
             session.execute(insert(EnergySlot), rows[i : i + CHUNK])
+        # PostgreSQL would do this within minutes. Until then the first queries are slow.
+        session.execute(text("ANALYZE energy_slots"))
+    session.commit()
+
+
+def forget_replay(session: Session) -> None:
+    """A replay can outlive a deploy. The next one should follow the new rules."""
+    session.execute(delete(ReplayRun).where(ReplayRun.kind == "demo"))
     session.commit()
 
 

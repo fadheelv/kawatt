@@ -75,7 +75,7 @@ The average is used because it is easy to explain and has the lowest hourly erro
 
 ## Hosting
 
-The demo is built to run on free plans, where the API sleeps when nobody visits. Meanwhile the web app shows a labelled snapshot and switches to live data when the API is back. See [docs/deployment.md](docs/deployment.md).
+The demo is built to run on free plans, where no program can run in the background. There the API moves the replay itself, while somebody has the page open. Until it answers, the web app shows a labelled snapshot. See [docs/deployment.md](docs/deployment.md).
 
 ## Development
 
