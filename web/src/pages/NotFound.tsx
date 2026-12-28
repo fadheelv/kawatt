@@ -1,4 +1,4 @@
-import { Link } from '../components/PageLink'
+import { Link } from 'react-router'
 
 export function NotFound({ what = 'page' }: { what?: 'page' | 'machine' }) {
   return (

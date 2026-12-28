@@ -76,3 +76,20 @@ test('a sleeping server shows a snapshot until the live demo is back', async ({ 
   await expect(page.getByRole('status')).toBeEmpty({ timeout: 15_000 })
   await expect(page.locator('.power-line path')).toBeVisible()
 })
+
+test('going back returns to the same place on the page', async ({ page }) => {
+  await page.goto('/')
+  const machine = page.getByRole('link', { name: /Double-pole Contactor 2/ })
+  await machine.scrollIntoViewIfNeeded()
+  await expect(page.getByRole('slider')).toBeAttached()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const place = await page.evaluate(() => window.scrollY)
+  expect(place).toBeGreaterThan(0)
+  await machine.click()
+  await expect(page.locator('h1')).toHaveText('Double-pole Contactor 2')
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText('Factory power')
+  await expect
+    .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - place))
+    .toBeLessThan(60)
+})

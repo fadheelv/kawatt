@@ -240,7 +240,8 @@ export function DayChart(props: {
         start={start}
         slots={slots}
         at={at}
-        box={{ left: LEFT, width: width - LEFT, height: base }}
+        left={LEFT}
+        height={base}
         onLook={onLook}
       />
     </div>

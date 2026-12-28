@@ -8,21 +8,23 @@ export function Timeline(props: {
   start: number
   slots: number
   at: number | null
-  box: { left: number; width: number; height: number }
+  left: number
+  height: number
   /** Null means the present. */
   onLook: (time: number | null) => void
 }) {
-  const { start, slots, at, box, onLook } = props
+  const { start, slots, at, left, height, onLook } = props
   function follow(event: PointerEvent<HTMLInputElement>) {
-    const { left, width } = event.currentTarget.getBoundingClientRect()
-    const slot = clamp((event.clientX - left) / width, 0, 1) * slots
+    const box = event.currentTarget.getBoundingClientRect()
+    const slot = clamp((event.clientX - box.left) / box.width, 0, 1) * slots
     onLook(slot >= slots - 1 ? null : start + slot * SLOT_MS)
   }
   return (
     <input
       type="range"
       className="timeline absolute top-0 m-0"
-      style={box}
+      // Not a measured width: before the first measurement it would be wider than a phone.
+      style={{ left, width: `calc(100% - ${left}px)`, height }}
       aria-label={props.label}
       aria-valuetext={props.valueText}
       min={0}

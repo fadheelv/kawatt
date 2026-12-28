@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import AwareDatetime
+from pydantic import AfterValidator, AwareDatetime
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -21,6 +21,16 @@ from kawatt.services import read
 
 router = APIRouter(tags=["read"])
 Sessions = Annotated[sessionmaker[Session], Depends(get_sessions)]
+
+
+def _usual_year(value: AwareDatetime) -> AwareDatetime:
+    # At the ends of the calendar, a change of time zone or a range overflows.
+    if not 1970 <= value.year <= 2100:
+        raise ValueError("must be between 1970 and 2100")
+    return value
+
+
+Time = Annotated[AwareDatetime, AfterValidator(_usual_year)]
 
 
 @router.get("/summary")
@@ -47,8 +57,8 @@ def get_stats(sessions: Sessions) -> Stats:
 def get_series(
     slug: str,
     sessions: Sessions,
-    start: Annotated[AwareDatetime | None, Query(alias="from")] = None,
-    end: Annotated[AwareDatetime | None, Query(alias="to")] = None,
+    start: Annotated[Time | None, Query(alias="from")] = None,
+    end: Annotated[Time | None, Query(alias="to")] = None,
 ) -> Series:
     try:
         with sessions() as session:

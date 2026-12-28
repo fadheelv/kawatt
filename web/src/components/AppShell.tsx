@@ -1,8 +1,5 @@
-import { useLayoutEffect } from 'react'
-import { Outlet, useLocation } from 'react-router'
-import { NavLink } from './PageLink'
+import { NavLink, Outlet } from 'react-router'
 import { SOURCE_CODE } from '../lib/links'
-import { pageArrived } from '../lib/pageMove'
 import { Logo } from './Logo'
 import { DemoBanner } from './DemoBanner'
 
@@ -14,11 +11,6 @@ const PAGES = [
 ] as const
 
 export function AppShell() {
-  const { pathname } = useLocation()
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0)
-    pageArrived()
-  }, [pathname])
   return (
     <>
       <DemoBanner />

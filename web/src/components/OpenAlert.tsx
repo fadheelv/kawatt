@@ -1,4 +1,4 @@
-import { Link } from './PageLink'
+import { Link } from 'react-router'
 import { useAlerts } from '../lib/api'
 import { SimulatedLabel } from './SimulatedLabel'
 import { StatusBadge } from './StatusBadge'

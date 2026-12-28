@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from './PageLink'
+import { Link } from 'react-router'
 import type { FactoryDay, Summary } from '../lib/api'
 import {
   expectedSoFar,
@@ -25,6 +25,7 @@ import {
   formatRupiah,
 } from '../lib/format'
 import { useEased } from '../lib/useEased'
+import { useMedia } from '../lib/useMedia'
 import { useWidth } from '../lib/useWidth'
 import { DayChart } from './DayChart'
 import { Stat } from './Page'
@@ -33,6 +34,9 @@ import { StatusBadge } from './StatusBadge'
 import { Wires, type Load } from './Wires'
 
 const ROW = 60
+/** On a short laptop screen, so that the chart and its times still fit. */
+const SHORT_ROW = 48
+const SHORT = '(max-height: 800px)'
 const HEAD = 44
 const WIDE = 920
 /** Thickness of a wire at its machine, compared with the stack it leaves. */
@@ -48,6 +52,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
   const [focus, setFocus] = useState<string | null>(null)
   const [ref, width] = useWidth<HTMLDivElement>()
   const wide = width >= WIDE
+  const short = useMedia(SHORT)
   const timeline = day && slotCount(day) > 0 ? day : undefined
   const at = timeline && lookedAt !== null ? slotAt(timeline, lookedAt) : null
   const past = at !== null
@@ -84,8 +89,9 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
     setLookedAt(time)
   }
 
+  const row = wide && short ? SHORT_ROW : ROW
   // While the chart is there, the wires continue its stack. Otherwise they start as a bundle.
-  const rows = summary.machines.length * ROW
+  const rows = summary.machines.length * row
   const joined = wide && timeline !== undefined
   const usual = summary.machines.reduce((sum, m) => sum + (m.usual_kw ?? 0), 0)
   const target = joined
@@ -99,12 +105,12 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
     ...target.map((kw) => kw ?? 0),
   ])
   const drawnTotal = shown.reduce((sum, kw) => sum + kw, 0)
-  const pxPerKw = joined ? rows / max : (ROW * 1.2) / Math.max(1, usual, drawnTotal)
+  const pxPerKw = joined ? rows / max : (row * 1.2) / Math.max(1, usual, drawnTotal)
   const stack = shown.reduce<number>((sum, kw) => sum + (hasPower(kw) ? kw : 0), 0)
   const wires = wiresFrom(shown, {
     pxPerKw,
     base: joined ? rows : (rows + stack * pxPerKw) / 2,
-    row: ROW,
+    row,
     taper: joined ? TAPER : 1,
   })
   const allOff = summary.machines.every((m) => m.kw !== null && !hasPower(m.kw))
@@ -277,7 +283,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
               const { kw, color, status } = loads[i]!
               const used = energyOf(machine.slug)
               return (
-                <li key={machine.slug} className="relative" style={{ height: ROW }}>
+                <li key={machine.slug} className="relative" style={{ height: row }}>
                   {/* The tip of the wire. It becomes the colour beside the title of the next page. */}
                   <span
                     className="absolute top-1/2 right-full w-1 -translate-y-1/2"

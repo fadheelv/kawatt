@@ -1,3 +1,4 @@
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
@@ -364,3 +365,28 @@ def test_stats_before_any_run_are_zero(client):
     body = get(client, "/stats")
     assert (body["readings"], body["slots"], body["alerts"]) == (0, 0, 0)
     assert body["replay_from"] is None
+
+
+@pytest.mark.parametrize("path", ["/machines/a%00b/series", "/alerts?machine=a%00b"])
+def test_a_machine_name_the_database_cannot_hold_is_404(client, run, path):
+    assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"from": "9999-12-31T23:59:59-12:00"},
+        {"to": "9999-12-31T23:59:59-12:00"},
+        {"from": "0001-01-01T00:00:00+14:00"},
+        {"to": "0001-01-01T00:00:00Z"},
+        {"from": "0001-01-01T00:00:00Z", "to": "0001-01-02T00:00:00Z"},
+    ],
+)
+def test_times_at_the_ends_of_the_calendar_are_422(client, run, params):
+    assert client.get("/machines/pelletizer-1/series", params=params).status_code == 422
+
+
+@pytest.mark.parametrize("alert_id", [2**31, -(2**31) - 1, 10**30])
+def test_a_made_up_cursor_is_422(client, run, alert_id):
+    cursor = base64.urlsafe_b64encode(f"2018-03-28T12:00:00Z|{alert_id}".encode()).decode()
+    assert client.get("/alerts", params={"cursor": cursor}).status_code == 422

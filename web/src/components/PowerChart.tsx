@@ -199,7 +199,8 @@ export function PowerChart(props: {
           start={start}
           slots={slots}
           at={at}
-          box={{ left: LEFT, width: width - LEFT, height: BASE }}
+          left={LEFT}
+          height={BASE}
           onLook={onLook}
         />
       </div>

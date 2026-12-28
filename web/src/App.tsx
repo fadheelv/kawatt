@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { PageBoundary } from './components/PageBoundary'
 import { SourceProvider } from './components/SourceProvider'
+import { useShownLocation } from './lib/useShownLocation'
 import { About } from './pages/About'
 import { Alerts } from './pages/Alerts'
 import { HowItWorks } from './pages/HowItWorks'
@@ -10,9 +11,10 @@ import { NotFound } from './pages/NotFound'
 import { Overview } from './pages/Overview'
 
 export function App() {
+  const location = useShownLocation()
   return (
     <SourceProvider>
-      <Routes>
+      <Routes location={location}>
         <Route element={<AppShell />}>
           <Route index element={<Overview />} />
           <Route

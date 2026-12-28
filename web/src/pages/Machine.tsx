@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
-import { Link } from '../components/PageLink'
+import { Link, useParams } from 'react-router'
 import { AlertList } from '../components/AlertList'
 import { Stat } from '../components/Page'
 import { PowerChart } from '../components/PowerChart'

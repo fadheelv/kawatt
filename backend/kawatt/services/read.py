@@ -53,7 +53,9 @@ def _total(kw_phase: float | None) -> float | None:
 
 
 def _machine(session: Session, slug: str) -> Machine:
-    machine = session.scalar(select(Machine).where(Machine.slug == slug))
+    # PostgreSQL refuses text with a NUL character, so no machine can have one.
+    known = "\0" not in slug
+    machine = session.scalar(select(Machine).where(Machine.slug == slug)) if known else None
     if machine is None:
         raise UnknownMachine(slug)
     return machine
@@ -317,7 +319,10 @@ def _decode_cursor(cursor: str) -> tuple[datetime, int]:
         parsed = datetime.fromisoformat(opened_at)
         if parsed.tzinfo is None:
             raise ValueError
-        return parsed, int(alert_id)
+        number = int(alert_id)
+        if not 0 <= number < 2**31:  # what the id column holds
+            raise ValueError
+        return parsed, number
     except (ValueError, binascii.Error):
         raise InvalidRequest("invalid cursor") from None
 
