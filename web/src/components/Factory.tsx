@@ -35,7 +35,10 @@ import { Wires, type Load } from './Wires'
 
 const ROW = 60
 /** On a short laptop screen, so that the chart and its times still fit. */
-const SHORT_ROW = 48
+const SHORT_ROW = 46
+/** On a small phone, where a name and its labels need more lines. */
+const TALL_ROW = 92
+const SMALL = 340
 const SHORT = '(max-height: 800px)'
 const HEAD = 44
 const WIDE = 920
@@ -89,7 +92,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
     setLookedAt(time)
   }
 
-  const row = wide && short ? SHORT_ROW : ROW
+  const row = width < SMALL ? TALL_ROW : wide && short ? SHORT_ROW : ROW
   // While the chart is there, the wires continue its stack. Otherwise they start as a bundle.
   const rows = summary.machines.length * row
   const joined = wide && timeline !== undefined
@@ -241,7 +244,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
         ref={ref}
         className={
           joined
-            ? 'grid grid-cols-[1fr_clamp(4.5rem,11vw,9rem)_26rem]'
+            ? 'grid grid-cols-[1fr_clamp(4.5rem,11vw,9rem)_27rem]'
             : 'grid grid-cols-[2.5rem_1fr] gap-y-8 sm:grid-cols-[8rem_1fr]'
         }
       >
@@ -313,12 +316,12 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
                       >
                         {machine.name}
                       </span>
-                      <span className="flex flex-wrap items-center gap-x-3">
+                      <span className="flex flex-wrap items-center gap-x-2">
                         {past ? (
                           <Small>{share(kw, total)}</Small>
                         ) : (
                           <>
-                            <StatusBadge status={machine.status} />
+                            <StatusBadge status={machine.status} short />
                             {machine.scenario && <SimulatedLabel short />}
                           </>
                         )}

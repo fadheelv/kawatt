@@ -35,4 +35,4 @@ docker build -f deploy/Dockerfile -t kawatt-free .
 
 ## Update the snapshot
 
-Do this when the API's answers change shape. Start the local stack, then run `npm run record-snapshot` in `web/`. It waits until the replay reaches 28 March 18:45, about eight minutes after a start.
+Do this when the API's answers change shape. Start the local stack, then run `npm run record-snapshot` in `web/`. It saves 27 March 14:00, the moment where visitors join each new replay, so restart the replayer right after you start it: `docker compose restart replayer`.

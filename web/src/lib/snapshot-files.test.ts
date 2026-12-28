@@ -10,6 +10,9 @@ test('the snapshot covers every page at one moment', () => {
   expect(summary.state).toBe('running')
   expect(summary.machines).toHaveLength(6)
   expect(summary.open_alerts).toBeGreaterThan(0)
+  // Most visitors see this first, and the live replay goes on from the same time.
+  expect(Date.parse(summary.factory_time!)).toBe(Date.parse('2018-03-27T14:00:00-03:00'))
+  expect(summary.machines.every((m) => m.kw! > 0)).toBe(true)
   expect(read<AlertPage>('alerts').next_cursor).toBeNull()
   expect(read<Forecasts>('forecasts').items).toHaveLength(7)
   const day = read<FactoryDay>('day')

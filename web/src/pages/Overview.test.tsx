@@ -30,7 +30,9 @@ test.each([
   const machines = summary().machines.map((m) => ({ ...m, status }))
   serve({ '/summary': summary({ machines }) })
   open('/')
-  expect(await screen.findAllByText(label)).toHaveLength(3)
+  const rows = await screen.findAllByRole('link', { name: /Pelletizer|Fan/ })
+  expect(rows).toHaveLength(3)
+  rows.forEach((row) => expect(row).toHaveTextContent(label))
 })
 
 test('simulated power and energy are labelled', async () => {

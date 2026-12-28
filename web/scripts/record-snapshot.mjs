@@ -4,7 +4,8 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const API = process.env.API_URL ?? 'http://localhost:8000'
-const MOMENT = Date.parse('2018-03-28T18:45:00-03:00')
+// Where the live replay begins (SHOWN_FROM in the replayer), so that it goes on from here.
+const MOMENT = Date.parse('2018-03-27T14:00:00-03:00')
 const DAY = 24 * 3_600_000
 const FEB_END = Date.parse('2018-02-24T00:00:00-03:00')
 

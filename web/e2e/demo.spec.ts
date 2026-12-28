@@ -58,15 +58,16 @@ test('a visitor can follow a machine from the overview to its data', async ({ pa
   expect(problems).toEqual([])
 })
 
+const api = /localhost:8000/
+
 test('a sleeping server shows a snapshot until the live demo is back', async ({ page }) => {
-  const api = /localhost:8000/
   await page.route(api, (route) => route.abort())
   await page.goto('/')
-  await expect(page.getByRole('status')).toContainText('This is a snapshot from Wed 28 Mar, 18:45')
-  const fan = page.locator('a[href="/machines/exhaust-fan-2"]').last()
-  await expect(fan).toContainText('Simulated')
+  await expect(page.getByRole('status')).toContainText('This is a snapshot from Tue 27 Mar, 14:00')
+  const machine = page.locator('a[href="/machines/pelletizer-1"]').last()
+  await expect(machine).toContainText('Simulated')
   await checkPage(page)
-  await fan.click()
+  await machine.click()
   await expect(page.locator('.power-line path')).toBeVisible()
   await page.getByRole('button', { name: '7 days' }).click()
   await expect(page.locator('.power-line path')).toBeVisible()
@@ -78,6 +79,8 @@ test('a sleeping server shows a snapshot until the live demo is back', async ({ 
 })
 
 test('going back returns to the same place on the page', async ({ page }) => {
+  // Low enough that the page has to scroll.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 })
   await page.goto('/')
   const machine = page.getByRole('link', { name: /Double-pole Contactor 2/ })
   await machine.scrollIntoViewIfNeeded()
@@ -93,3 +96,38 @@ test('going back returns to the same place on the page', async ({ page }) => {
     .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - place))
     .toBeLessThan(60)
 })
+
+for (const height of [650, 900]) {
+  test(`the text of every machine stays in its own row, ${height} pixels high`, async ({
+    page,
+  }) => {
+    const { width } = page.viewportSize()!
+    // 320 is the smallest phone.
+    await page.setViewportSize({ width: height === 650 && width < 400 ? 320 : width, height })
+    await page.route(api, (route) => route.abort())
+    await page.route('**/snapshot/summary.json', async (route) => {
+      const response = await route.fetch()
+      const summary = await response.json()
+      const statuses = ['off_hours', 'high_usage', 'offline', 'off', 'normal', 'off_hours']
+      summary.machines.forEach((machine: object, i: number) =>
+        Object.assign(machine, { status: statuses[i], scenario: true }),
+      )
+      await route.fulfill({ response, json: summary })
+    })
+    await page.goto('/')
+    const rows = page.getByRole('listitem').filter({ has: page.locator('a[href^="/machines/"]') })
+    await expect(rows).toHaveCount(6)
+    await expect(rows.filter({ hasText: 'Simulated' })).toHaveCount(6)
+    const tooTall = await rows.evaluateAll((all) =>
+      all
+        .filter((row) => {
+          const link = row.querySelector('a')!
+          return [...link.children].some(
+            (part) => part.getBoundingClientRect().height > row.getBoundingClientRect().height,
+          )
+        })
+        .map((row) => row.textContent),
+    )
+    expect(tooTall).toEqual([])
+  })
+}
