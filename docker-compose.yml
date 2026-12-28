@@ -45,5 +45,16 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  web:
+    build:
+      context: web
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports:
+      - "127.0.0.1:5174:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   db:

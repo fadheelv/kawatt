@@ -191,7 +191,7 @@ function EnergyByDay({ days }: { days: DayTotal[] }) {
       </table>
       <p className="mt-3 text-sm text-ink-soft">
         Estimated 3-phase totals of the data received. Missing time is not filled in, so days below
-        100% used more than shown.
+        100% may have used more than shown.
       </p>
     </section>
   )
