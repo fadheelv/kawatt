@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest'
-import { formatCost, formatDay, formatFactoryTime, formatKw, formatKwh, formatPercent } from './format'
+import {
+  formatCost,
+  formatDay,
+  formatFactoryTime,
+  formatKw,
+  formatKwh,
+  formatPercent,
+} from './format'
 
 test('formats factory time the same with TZ=Asia/Jakarta', () => {
   expect(new Date().getTimezoneOffset()).toBe(-420)

@@ -1,0 +1,198 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { AlertList } from '../components/AlertList'
+import { PowerChart } from '../components/PowerChart'
+import { StateNotice } from '../components/StateNotice'
+import { StatusBadge } from '../components/StatusBadge'
+import {
+  ApiError,
+  useAlerts,
+  useForecasts,
+  useSeries,
+  useSummary,
+  type DayTotal,
+  type Point,
+  type Range,
+} from '../lib/api'
+import { formatDay, formatKw, formatKwh, formatNumber, formatPercent } from '../lib/format'
+import { NotFound } from './NotFound'
+
+const RANGES = [
+  { key: '48h', label: '48 hours', ticks: 'hours' },
+  { key: '7d', label: '7 days', ticks: 'days' },
+  { key: 'feb', label: '19–23 Feb', ticks: 'days' },
+] as const
+
+const WEEK_MS = 7 * 24 * 3_600_000
+const GAP_START = Date.parse('2018-02-24T00:00:00-03:00')
+const GAP_END = Date.parse('2018-03-26T00:00:00-03:00')
+
+function rangeFor(key: (typeof RANGES)[number]['key'], clock?: string | null): Range {
+  if (key === 'feb') {
+    const from = new Date(GAP_START - 5 * 24 * 3_600_000).toISOString()
+    return { key, from, to: new Date(GAP_START).toISOString() }
+  }
+  if (key === '7d' && clock) {
+    return { key, from: new Date(Date.parse(clock) - WEEK_MS).toISOString() }
+  }
+  return { key }
+}
+
+function reachesGap(points: Point[]): boolean {
+  return points.some(({ ts }) => Date.parse(ts) >= GAP_START && Date.parse(ts) < GAP_END)
+}
+
+export function Machine() {
+  const { slug = '' } = useParams()
+  const [period, setPeriod] = useState<(typeof RANGES)[number]>(RANGES[0])
+  const summary = useSummary()
+  const series = useSeries(slug, rangeFor(period.key, summary.data?.factory_time))
+  const alerts = useAlerts({ machine: slug }, 5)
+  const forecasts = useForecasts()
+
+  if (series.error instanceof ApiError && series.error.status === 404) {
+    return <NotFound what="machine" />
+  }
+  const now = summary.data?.machines.find((m) => m.slug === slug)
+  const forecast = forecasts.data?.items.find((f) => f.machine === slug)
+  const waiting = !summary.data || summary.data.state === 'waiting'
+  const recent = alerts.data?.pages[0]?.items ?? []
+  return (
+    <>
+      <StateNotice summary={summary.data} failed={series.isError || summary.isError} />
+      <div className="rounded-md bg-panel p-5 sm:p-7">
+        <Link to="/" className="text-sm underline underline-offset-4">
+          All machines
+        </Link>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div>
+            <h1 className="text-3xl font-bold">{series.data?.name ?? now?.name ?? 'Machine'}</h1>
+            {now && !waiting && <StatusBadge status={now.status} />}
+          </div>
+          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            <div>
+              <dt className="text-sm">Power now</dt>
+              <dd className="text-2xl font-bold">{formatKw(now?.kw ?? null)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm">Expected tomorrow</dt>
+              <dd className="text-2xl font-bold">{formatKwh(forecast?.kwh ?? null)}</dd>
+              {forecast && forecast.low !== null && forecast.high !== null && (
+                <dd className="text-sm text-ink-soft">
+                  {`Likely ${formatNumber(forecast.low)} to ${formatNumber(forecast.high)}`}
+                </dd>
+              )}
+            </div>
+          </dl>
+        </div>
+
+        <section aria-labelledby="power" className="mt-9">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="power" className="text-xl font-bold">
+              Power in kW, factory time
+            </h2>
+            <div role="group" aria-label="Period" className="flex rounded border border-ink-soft">
+              {RANGES.map((range) => (
+                <button
+                  key={range.key}
+                  type="button"
+                  aria-pressed={period.key === range.key}
+                  onClick={() => setPeriod(range)}
+                  className="cursor-pointer px-3 py-1.5 text-sm font-medium hover:bg-white aria-pressed:bg-ink aria-pressed:text-panel"
+                >
+                  {range.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {series.data ? (
+            series.data.points.length > 0 ? (
+              <>
+                <PowerChart points={series.data.points} ticks={period.ticks} />
+                {reachesGap(series.data.points) && (
+                  <p className="mt-2 text-sm text-ink-soft">
+                    The sensors recorded nothing from 24 February to 25 March.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="py-16 text-center text-ink-soft">Waiting for data</p>
+            )
+          ) : (
+            <p className="py-16 text-center text-ink-soft">Loading…</p>
+          )}
+        </section>
+
+        <section aria-labelledby="recent" className="mt-10">
+          <h2 id="recent" className="text-xl font-bold">
+            Recent alerts
+          </h2>
+          {recent.length > 0 ? (
+            <>
+              <AlertList alerts={recent} />
+              <Link to={`/alerts?machine=${slug}`} className="underline underline-offset-4">
+                All alerts for this machine
+              </Link>
+            </>
+          ) : (
+            <p className="mt-2 text-ink-soft">No alerts in this replay yet</p>
+          )}
+        </section>
+
+        {series.data && series.data.daily.length > 0 && <EnergyByDay days={series.data.daily} />}
+      </div>
+    </>
+  )
+}
+
+function EnergyByDay({ days }: { days: DayTotal[] }) {
+  const largest = Math.max(1, ...days.map((d) => d.kwh ?? 0))
+  return (
+    <section aria-labelledby="days" className="mt-10">
+      <h2 id="days" className="text-xl font-bold">
+        Energy by day
+      </h2>
+      <table className="mt-3 w-full text-left">
+        <thead className="text-sm">
+          <tr>
+            <th scope="col" className="py-2 pr-4 font-medium">
+              Day
+            </th>
+            <th scope="col" className="hidden w-1/2 sm:table-cell">
+              <span className="sr-only">Share of the largest day</span>
+            </th>
+            <th scope="col" className="py-2 pr-4 text-right font-medium">
+              Energy
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Data received
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...days].reverse().map((d) => (
+            <tr key={d.day} className="border-t border-cabinet">
+              <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">
+                {formatDay(d.day)}
+              </th>
+              <td className="hidden sm:table-cell" aria-hidden="true">
+                <div
+                  className="h-3 rounded-r bg-wire"
+                  style={{ width: `${((d.kwh ?? 0) / largest) * 100}%` }}
+                />
+              </td>
+              <td className="py-2 pr-4 text-right font-semibold whitespace-nowrap">
+                {formatKwh(d.kwh)}
+              </td>
+              <td className="py-2 text-right">{formatPercent(d.completeness)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-sm text-ink-soft">
+        Estimated 3-phase totals of the data received. Missing time is not filled in, so days below
+        100% used more than shown.
+      </p>
+    </section>
+  )
+}

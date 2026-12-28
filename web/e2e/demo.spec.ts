@@ -1,0 +1,47 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const BANNER = 'Public data from a factory in Brazil, replayed. Not live.'
+
+async function checkPage(page: Page) {
+  await expect(page.getByText(BANNER)).toBeVisible()
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow, 'horizontal scrolling').toBe(0)
+}
+
+test('a visitor can follow a machine from the overview to its data', async ({ page }) => {
+  const problems: string[] = []
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
+  page.on('pageerror', (error) => problems.push(error.message))
+
+  await page.goto('/')
+  const machine = page.getByRole('link', { name: /Pelletizer 1/ })
+  await expect(machine).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Used today')).toBeVisible()
+  await checkPage(page)
+
+  await machine.click()
+  await expect(page.getByRole('heading', { name: 'Pelletizer 1' })).toBeVisible()
+  await expect(page.locator('.power-line path')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Energy by day' })).toBeVisible()
+  await checkPage(page)
+  await page.getByRole('button', { name: '19–23 Feb' }).click()
+  await expect(page.getByRole('rowheader', { name: 'Fri 23 Feb' })).toBeVisible()
+  await expect(page.locator('.power-line path')).toBeVisible()
+  await checkPage(page)
+
+  await page.getByRole('link', { name: 'Alerts', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Alerts' })).toBeVisible()
+  await page.getByLabel('Type').selectOption({ label: 'No sensor data' })
+  await expect(page).toHaveURL(/kind=offline/)
+  await page.reload()
+  await expect(page.getByLabel('Type')).toHaveValue('offline')
+  await checkPage(page)
+
+  await page.getByRole('link', { name: 'About the data' }).click()
+  await expect(page.getByRole('link', { name: /IMDELD/ })).toBeVisible()
+  await checkPage(page)
+
+  expect(problems).toEqual([])
+})

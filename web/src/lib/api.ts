@@ -1,9 +1,4 @@
-import {
-  QueryClient,
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery,
-} from '@tanstack/react-query'
+import { QueryClient, keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 const BASE_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const POLL_MS = 5000
@@ -123,16 +118,21 @@ export function useSummary() {
   return useQuery({ queryKey: ['summary'], queryFn: () => get<Summary>('/summary') })
 }
 
-/** Without a clock the server picks its default range of 48 hours. */
-export function useSeries(slug: string, range: { hours: number; clock?: string | null }) {
+export interface Range {
+  key: string
+  from?: string
+  to?: string
+}
+
+/** Without a start the server picks its default range of 48 hours. */
+export function useSeries(slug: string, range: Range) {
   return useQuery({
-    queryKey: ['series', slug, range.hours, Boolean(range.clock)],
-    queryFn: () => {
-      const from = range.clock
-        ? new Date(Date.parse(range.clock) - range.hours * 3_600_000).toISOString()
-        : undefined
-      return get<Series>(`/machines/${encodeURIComponent(slug)}/series`, { from })
-    },
+    queryKey: ['series', slug, range.key, Boolean(range.from)],
+    queryFn: () =>
+      get<Series>(`/machines/${encodeURIComponent(slug)}/series`, {
+        from: range.from,
+        to: range.to,
+      }),
     // Keep the chart while another range loads, but never show another machine's data.
     placeholderData: (previous, query) =>
       query?.queryKey[1] === slug ? keepPreviousData(previous) : undefined,

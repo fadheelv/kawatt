@@ -9,7 +9,11 @@ const STATUS: Record<Status, { label: string; color: string; icon: string }> = {
     color: 'text-closed',
     icon: 'M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8M8 4.5V8l2.5 1.5',
   },
-  offline: { label: 'No sensor data', color: 'text-silent', icon: 'M2 8h3M11 8h3M6 5l4 6M10 5l-4 6' },
+  offline: {
+    label: 'No sensor data',
+    color: 'text-silent',
+    icon: 'M2 8h3M11 8h3M6 5l4 6M10 5l-4 6',
+  },
 }
 
 export function statusLabel(status: Status): string {
