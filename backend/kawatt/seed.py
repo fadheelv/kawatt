@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from kawatt.db import get_engine
 from kawatt.models import EnergySlot, Machine, ReplayRun
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# Relative to the backend folder, which is where the app is started from.
+DATA_DIR = Path("data")
 CHUNK = 5000
 
 

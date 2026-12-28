@@ -87,6 +87,11 @@ def settings() -> Settings:
     return make_settings()
 
 
+@pytest.fixture(scope="module")
+def settings_for_module() -> Settings:
+    return make_settings()
+
+
 def make_settings() -> Settings:
     return Settings(
         _env_file=None,

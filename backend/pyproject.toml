@@ -16,6 +16,7 @@ dependencies = [
 [dependency-groups]
 dev = [
  "httpx2>=2.18.2",
+ "kawatt-replayer",
  "pytest>=8",
  "ruff>=0.6",
 ]
@@ -38,3 +39,6 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.uv.sources]
+kawatt-replayer = { path = "../replayer", editable = true }

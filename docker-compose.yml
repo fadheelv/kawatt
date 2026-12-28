@@ -17,5 +17,33 @@ services:
       timeout: 3s
       retries: 30
 
+  api:
+    build: backend
+    environment:
+      DATABASE_URL: postgresql://kawatt:${POSTGRES_PASSWORD:-kawatt}@db:5432/kawatt
+      INGEST_API_KEY: ${INGEST_API_KEY:-local-development-key}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5174}
+      TARIFF_IDR_PER_KWH: ${TARIFF_IDR_PER_KWH:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  replayer:
+    build: replayer
+    environment:
+      API_URL: http://api:8000
+      INGEST_API_KEY: ${INGEST_API_KEY:-local-development-key}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: on-failure
+
 volumes:
   db:
