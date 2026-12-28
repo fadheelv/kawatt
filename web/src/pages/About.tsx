@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle, Section, Stat } from '../components/Page'
 import alerts from '../reports/alerts.json'
 import quality from '../reports/data_quality.json'
 import forecast from '../reports/forecast.json'
@@ -26,20 +27,36 @@ export function About() {
   const factory = forecast.series.factory
   const coverage = slugs.map((slug) => quality[slug].coverage_of_seconds)
   const average = Math.round((coverage.reduce((a, b) => a + b, 0) / coverage.length) * 100)
+  const rows = slugs.reduce((sum, slug) => sum + quality[slug].rows, 0)
   return (
-    <article className="rounded-md bg-panel p-5 leading-relaxed sm:p-7">
-      <h1 className="text-3xl font-bold">About the data</h1>
-      <p className="mt-4 max-w-prose">
-        Kawatt shows how much energy each machine in a factory uses, and points out when something
-        is unusual. This demo replays real measurements from an animal feed factory in Brazil,
-        recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
-        and the replay restarts after about an hour.
-      </p>
-      <p className="mt-3 max-w-prose">
-        Two events are made up, so there is always something to see: Pelletizer 1 uses 30% more
-        power on 27 March, and Exhaust Fan 2 runs in the evening of 28 March. The app labels their
-        alerts, power and energy as simulated, and the forecast ignores them.
-      </p>
+    <article className="leading-relaxed">
+      <PageTitle title="About the data">
+        <p>
+          Kawatt shows how much energy each machine in a factory uses, and points out when something
+          is unusual. This demo replays real measurements from an animal feed factory in Brazil,
+          recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
+          and ten times faster while every machine is off. The replay restarts after about 35
+          minutes.
+        </p>
+        <p>
+          Two events are made up, so there is always something to see: Pelletizer 1 uses 30% more
+          power on 27 March, and Exhaust Fan 2 runs in the evening of 28 March. The app labels their
+          alerts, power and energy as simulated, and the forecast ignores them.
+        </p>
+      </PageTitle>
+      <div className="mb-10 grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-1">
+          <Stat label="Readings in the recording" value={`${(rows / 1e6).toFixed(1)} million`}>
+            <p>One per machine and second, before cleaning</p>
+          </Stat>
+        </div>
+        <Stat label="Machines" value={String(slugs.length)}>
+          <p>The milling machines had too little data</p>
+        </Stat>
+        <Stat label="Time with readings" value={`${average}%`}>
+          <p>Of October 2017 to April 2018</p>
+        </Stat>
+      </div>
 
       <Section title="Source">
         <p className="max-w-prose">
@@ -130,15 +147,6 @@ export function About() {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-9">
-      <h2 className="mb-3 text-xl font-bold">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} className="font-medium underline underline-offset-4">
@@ -172,13 +180,18 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
 
 function Row({ name, children }: { name: string; children: string[] }) {
   return (
-    <tr className="border-t border-cabinet">
+    <tr className="border-t border-line">
       <th scope="row" className="py-2 pr-4 font-medium">
         {name}
       </th>
       {children.map((value, i) => (
         <td key={i} className="py-2 pr-4 text-right whitespace-nowrap">
           {value}
+          {value.endsWith('%') && (
+            <span className="mt-1 ml-auto block h-1.5 w-10 bg-line sm:w-20" aria-hidden="true">
+              <span className="block h-full bg-ink" style={{ width: value }} />
+            </span>
+          )}
         </td>
       ))}
     </tr>

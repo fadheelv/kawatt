@@ -90,6 +90,33 @@ class Forecasts(BaseModel):
     items: list[ForecastItem]
 
 
+class MachineDay(BaseModel):
+    slug: str
+    name: str
+    today_kwh: float | None
+    kw: list[float | None]  # one value per slot, from FactoryDay.start
+
+
+class FactoryDay(BaseModel):
+    """The last 24 hours of every machine, and what was expected for the current day."""
+
+    start: datetime | None
+    midnight: datetime | None
+    end: datetime | None  # the next midnight
+    machines: list[MachineDay]
+    simulated: list[bool]  # one value per slot, true when any machine was simulated
+    expected_kw: list[float] | None  # factory hours 0 to 23, predicted the day before
+
+
+class Stats(BaseModel):
+    """What the pipeline handled in the current replay."""
+
+    replay_from: datetime | None
+    readings: int
+    slots: int
+    alerts: int
+
+
 class Health(BaseModel):
     api: str
     database: str

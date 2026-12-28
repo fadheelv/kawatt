@@ -14,7 +14,7 @@ test('shows when, where and why', async () => {
   const row = (await screen.findByText(/30% above the usual/)).closest('li')!
   expect(row).toHaveTextContent('High usage')
   expect(row).toHaveTextContent('Pelletizer 1')
-  expect(row).toHaveTextContent('Wed 28 Mar, 14:15 to Wed 28 Mar, 15:45')
+  expect(row).toHaveTextContent('Wed 28 Mar, 14:15 to 15:45')
   expect(row).not.toHaveTextContent('Simulated scenario')
   expect(screen.getByText('Times are factory time (Brazil).')).toBeInTheDocument()
 })
@@ -87,4 +87,27 @@ test('empty list explains itself', async () => {
   serve(page([]))
   open('/alerts')
   expect(await screen.findByText('No alerts in this replay yet')).toBeInTheDocument()
+})
+
+test('alerts are grouped by the day they began', async () => {
+  serve({
+    '/summary': summary(),
+    '/alerts': {
+      items: [
+        alert({ id: 3 }),
+        alert({ id: 2, opened_at: '2018-03-28T12:00:00Z' }),
+        alert({ id: 1, opened_at: '2018-03-27T17:15:00Z' }),
+      ],
+      next_cursor: null,
+    },
+  })
+  open('/alerts')
+  const days = await screen.findAllByRole('heading', { level: 2 })
+  expect(days.map((d) => d.textContent)).toEqual(['Wed 28 Mar', 'Tue 27 Mar'])
+})
+
+test('high usage shows how much came on top of the usual power', async () => {
+  serve(page([alert({ kw: 331, usual_kw: 253 })]))
+  open('/alerts')
+  expect(await screen.findByText('78 kW more')).toBeInTheDocument()
 })

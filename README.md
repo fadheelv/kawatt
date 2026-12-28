@@ -4,9 +4,11 @@ Machine-level energy monitoring for factories. The name joins the Indonesian wor
 
 Kawatt collects power readings from machines, turns them into energy, and points out when something is unusual: a machine that uses more than it normally does, one that runs while the factory is closed, or a sensor that has gone silent. It also estimates how much energy the next day will need.
 
-![Overview with six machines on one supply line](docs/images/overview.png)
+![Overview: a chart of the last 24 hours whose stacked power flows on as one wire per machine](docs/images/overview.png)
 
 The demo replays public measurements from a factory in Brazil. It is not live, and two events are simulated and labelled as such.
+
+Press Play or move along the chart on the overview to see how the power was divided at any moment of the last 24 hours. The page *How it works* follows one reading from the sensor to the alert, with values from the running replay.
 
 ## Run it
 
@@ -16,7 +18,7 @@ You need Docker. Ports 5174, 8000 and 5433 must be free.
 docker compose up --build
 ```
 
-Open http://localhost:5174. The first readings arrive within seconds. The replay catches up to the first alert, then fifteen factory minutes pass every five seconds. A full replay takes about an hour.
+Open http://localhost:5174. The first readings arrive within seconds. The replay catches up to the first alert, then fifteen factory minutes pass every five seconds. While every machine is off, which is 42% of the time, it goes ten times faster. A full replay takes about 35 minutes.
 
 ## How it works
 

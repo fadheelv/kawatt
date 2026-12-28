@@ -3,8 +3,10 @@
 from datetime import date, datetime
 
 from sqlalchemy import (
+    ARRAY,
     CheckConstraint,
     DateTime,
+    Double,
     ForeignKey,
     Identity,
     Index,
@@ -139,3 +141,5 @@ class Forecast(Base):
     kwh: Mapped[float]
     low: Mapped[float | None]
     high: Mapped[float | None]
+    # Factory hours 0 to 23. They add up to kwh.
+    hourly_kwh: Mapped[list[float] | None] = mapped_column(ARRAY(Double))

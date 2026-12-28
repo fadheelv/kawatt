@@ -1,3 +1,4 @@
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
@@ -299,3 +300,93 @@ def test_more_visitors_than_connections_do_not_block_each_other(
             assert set(answers) == {200}
         finally:
             small.dispose()
+
+
+def test_factory_day_before_any_run_is_empty(client):
+    body = get(client, "/factory/day")
+    assert body["midnight"] is None
+    assert body["machines"] == []
+
+
+def test_factory_day_covers_24_hours_of_every_machine(client, run, batch):
+    send(client, batch, run, slots=4)
+    body = get(client, "/factory/day")
+    assert body["start"] == "2018-03-27T10:00:00-03:00"
+    assert body["midnight"] == "2018-03-28T00:00:00-03:00"
+    assert body["end"] == "2018-03-29T00:00:00-03:00"
+    assert len(body["machines"]) == 6
+    first = body["machines"][0]
+    assert first["slug"] == "pelletizer-1"
+    assert first["kw"] == [None] * 92 + [60.0] * 4
+    assert first["today_kwh"] == 60.0
+    assert body["simulated"] == [False] * 96
+
+
+def test_factory_day_counts_today_from_midnight(client, run, batch):
+    # 23:30 to 00:30 at the factory.
+    send(client, batch, run, slots=4, start=datetime(2018, 3, 29, 2, 30, tzinfo=UTC))
+    first = get(client, "/factory/day")["machines"][0]
+    assert first["kw"][-4:] == [60.0] * 4
+    assert first["today_kwh"] == 30.0
+
+
+def test_factory_day_marks_simulated_time_and_missing_machines(client, run, batch):
+    assert client.post("/ingest", json=simulate(batch(run), "pelletizer-1")).status_code == 200
+    send(client, batch, run, start=START + SLOT, slugs=("pelletizer-1",))
+    body = get(client, "/factory/day")
+    assert body["simulated"][-2:] == [True, False]
+    power = {m["slug"]: m["kw"][-2:] for m in body["machines"]}
+    assert power["pelletizer-1"] == [60.0, 60.0]
+    assert power["pelletizer-2"] == [60.0, None]
+
+
+def test_factory_day_shows_what_was_expected_for_today(client, session, run, batch):
+    send(client, batch, run)
+    assert get(client, "/factory/day")["expected_kw"] is None
+    hours = [float(h) for h in range(24)]
+    day = datetime(2018, 3, 28).date()
+    session.add(
+        Forecast(day=day, model_version="weekday-hour-mean-1", kwh=sum(hours), hourly_kwh=hours)
+    )
+    session.commit()
+    assert get(client, "/factory/day")["expected_kw"] == hours
+
+
+def test_stats_count_what_the_pipeline_handled(client, run, batch):
+    send(client, batch, run, slots=2)
+    body = get(client, "/stats")
+    assert body["readings"] == 6 * 30
+    assert body["slots"] == 6 * 2
+    assert body["alerts"] == 0
+    assert body["replay_from"] == "2018-03-28T09:00:00-03:00"
+
+
+def test_stats_before_any_run_are_zero(client):
+    body = get(client, "/stats")
+    assert (body["readings"], body["slots"], body["alerts"]) == (0, 0, 0)
+    assert body["replay_from"] is None
+
+
+@pytest.mark.parametrize("path", ["/machines/a%00b/series", "/alerts?machine=a%00b"])
+def test_a_machine_name_the_database_cannot_hold_is_404(client, run, path):
+    assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"from": "9999-12-31T23:59:59-12:00"},
+        {"to": "9999-12-31T23:59:59-12:00"},
+        {"from": "0001-01-01T00:00:00+14:00"},
+        {"to": "0001-01-01T00:00:00Z"},
+        {"from": "0001-01-01T00:00:00Z", "to": "0001-01-02T00:00:00Z"},
+    ],
+)
+def test_times_at_the_ends_of_the_calendar_are_422(client, run, params):
+    assert client.get("/machines/pelletizer-1/series", params=params).status_code == 422
+
+
+@pytest.mark.parametrize("alert_id", [2**31, -(2**31) - 1, 10**30])
+def test_a_made_up_cursor_is_422(client, run, alert_id):
+    cursor = base64.urlsafe_b64encode(f"2018-03-28T12:00:00Z|{alert_id}".encode()).decode()
+    assert client.get("/alerts", params={"cursor": cursor}).status_code == 422

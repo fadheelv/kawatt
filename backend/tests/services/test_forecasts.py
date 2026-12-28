@@ -101,3 +101,12 @@ def test_database_groups_hours_like_the_domain_rule(session, machines, history):
     found = hourly_history(session, run, before=START)[machine.id]
     assert found == hourly_energy(slots)
     assert len(found) == 28 * 24 - 1
+
+
+def test_forecast_keeps_its_hours(client, session, machines, history, batch):
+    client.post("/ingest", json=batch(begin(client)))
+    factory = session.scalar(
+        select(Forecast).where(Forecast.day == date(2018, 3, 29), Forecast.machine_id.is_(None))
+    )
+    assert factory.hourly_kwh == pytest.approx([180.0] * 24)
+    assert sum(factory.hourly_kwh) == pytest.approx(factory.kwh)

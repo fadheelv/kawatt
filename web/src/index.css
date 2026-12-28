@@ -1,19 +1,19 @@
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
 @import 'tailwindcss';
 
-/* Cabinet grey is the usual paint of electrical cabinets. Brown is the colour of phase L1,
-   the one phase this factory's sensors measured. */
+/* Black on white. Colour only says which machine it is, and red only says something is wrong. */
 @theme {
-  --font-sans: 'Archivo Variable', system-ui, sans-serif;
-  --color-cabinet: #d5d9d5;
-  --color-cabinet-dark: #b9c0ba;
-  --color-panel: #f4f6f4;
-  --color-ink: #18211e;
-  --color-ink-soft: #4a5651;
-  --color-wire: #8a4b12;
-  --color-closed: #6d3fc0;
-  --color-high: #b3261e;
-  --color-silent: #5b6661;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --color-paper: #ffffff;
+  --color-shade: #f3f4f5;
+  --color-line: #d8dbde;
+  --color-line-dark: #878d93;
+  --color-ink: #111315;
+  --color-ink-soft: #4b5157;
+  --color-machine-1: #0b4f9e;
+  --color-machine-2: #d97700;
+  --color-machine-3: #008a74;
+  --color-alert: #c4161c;
 }
 
 :root {
@@ -22,17 +22,72 @@
 }
 
 body {
-  background: var(--color-cabinet);
+  background: var(--color-paper);
   color: var(--color-ink);
 }
 
-h1,
-h2,
-.wide {
-  font-stretch: 112%;
+:focus-visible {
+  outline: 3px solid var(--color-machine-1);
+  outline-offset: 2px;
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-closed);
-  outline-offset: 2px;
+.branch,
+.layer {
+  transition:
+    opacity 200ms,
+    fill 200ms;
+}
+
+/* How it works: one batch of readings on its way. */
+.batch {
+  left: calc(100% - 0.75rem);
+  animation: batch 1.6s cubic-bezier(0.45, 0, 0.3, 1);
+}
+@keyframes batch {
+  from {
+    left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch {
+    animation: none;
+  }
+  .branch,
+  .layer {
+    transition: none;
+  }
+}
+
+/* From page to page. Names and colours with the same name move, everything else fades. */
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+::view-transition-old(root) {
+  animation-duration: 90ms;
+}
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+/* The timeline control lies invisibly over the chart, which draws its own cursor. */
+.timeline {
+  appearance: none;
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.timeline::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+}
+.timeline::-moz-range-thumb {
+  width: 1px;
+  border: 0;
+}
+.plot:has(.timeline:focus-visible) {
+  outline: 3px solid var(--color-machine-1);
+  outline-offset: 4px;
 }

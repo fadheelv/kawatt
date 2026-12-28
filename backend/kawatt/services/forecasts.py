@@ -32,6 +32,7 @@ def refresh_forecasts(session: Session, run: ReplayRun, day: date) -> None:
                     kwh=result.kwh,
                     low=result.low,
                     high=result.high,
+                    hourly_kwh=list(result.hourly),
                 )
             )
     session.flush()
