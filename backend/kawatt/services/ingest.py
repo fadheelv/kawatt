@@ -9,7 +9,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from kawatt.domain.energy import SLOT, compute_slot, slot_start
+from kawatt.domain.factory_time import to_factory
 from kawatt.models import EnergySlot, Machine, Reading, ReplayRun
+from kawatt.services.alerts import evaluate_slot
+from kawatt.services.forecasts import refresh_forecasts
 
 MAX_CLOCK_STEP = timedelta(days=1)
 NEW_RUN_LOCK = 4_242_001
@@ -66,7 +69,7 @@ def ingest_batch(session: Session, batch: IngestBatch) -> IngestResult:
     )
     if run is None:
         raise RunNotActive
-    old_clock = run.clock
+    old_clock, first_batch = run.clock, run.last_ingest_at is None
     if batch.clock - old_clock > MAX_CLOCK_STEP:
         raise InvalidBatch("clock is more than a day ahead of the run")
 
@@ -74,11 +77,17 @@ def ingest_batch(session: Session, batch: IngestBatch) -> IngestResult:
     run.clock = max(old_clock, batch.clock)
     run.last_ingest_at = func.clock_timestamp()
     session.flush()
+    closed = _slots_closed_between(old_clock, run.clock)
+    for slot in closed:
+        evaluate_slot(session, run, slot)
+    today = to_factory(run.clock).date()
+    if first_batch or today > to_factory(old_clock).date():
+        refresh_forecasts(session, run, today + timedelta(days=1))
     return IngestResult(
         inserted=inserted,
         duplicates=len(batch.readings) - inserted,
         clock=run.clock,
-        closed_slots=_slots_closed_between(old_clock, run.clock),
+        closed_slots=closed,
     )
 
 
