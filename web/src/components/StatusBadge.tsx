@@ -1,0 +1,29 @@
+import type { Status } from '../lib/api'
+
+const STATUS: Record<Status, { label: string; color: string; icon: string }> = {
+  normal: { label: 'Normal', color: 'text-ink-soft', icon: 'M3 8.5 6.5 12 13 4.5' },
+  off: { label: 'Off', color: 'text-ink-soft', icon: 'M2 11h4l6-7M12 11h2' },
+  high_usage: { label: 'High usage', color: 'text-high', icon: 'M8 14V3M3.5 7.5 8 3l4.5 4.5' },
+  off_hours: {
+    label: 'Running during closed hours',
+    color: 'text-closed',
+    icon: 'M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8M8 4.5V8l2.5 1.5',
+  },
+  offline: { label: 'No sensor data', color: 'text-silent', icon: 'M2 8h3M11 8h3M6 5l4 6M10 5l-4 6' },
+}
+
+export function statusLabel(status: Status): string {
+  return STATUS[status].label
+}
+
+export function StatusBadge({ status }: { status: Status }) {
+  const { label, color, icon } = STATUS[status]
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${color}`}>
+      <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
+        <path d={icon} fill="none" stroke="currentColor" strokeWidth="2" />
+      </svg>
+      <span>{label}</span>
+    </span>
+  )
+}
