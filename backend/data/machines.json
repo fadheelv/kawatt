@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "pelletizer-1",
+    "name": "Pelletizer 1",
+    "kind": "pelletizer",
+    "on_threshold_kw": 8.6225,
+    "high_usage_enabled": true
+  },
+  {
+    "slug": "pelletizer-2",
+    "name": "Pelletizer 2",
+    "kind": "pelletizer",
+    "on_threshold_kw": 8.4706,
+    "high_usage_enabled": true
+  },
+  {
+    "slug": "exhaust-fan-1",
+    "name": "Exhaust Fan 1",
+    "kind": "exhaust-fan",
+    "on_threshold_kw": 0.3436,
+    "high_usage_enabled": true
+  },
+  {
+    "slug": "exhaust-fan-2",
+    "name": "Exhaust Fan 2",
+    "kind": "exhaust-fan",
+    "on_threshold_kw": 0.5856,
+    "high_usage_enabled": true
+  },
+  {
+    "slug": "contactor-1",
+    "name": "Double-pole Contactor 1",
+    "kind": "contactor",
+    "on_threshold_kw": 0.1321,
+    "high_usage_enabled": false
+  },
+  {
+    "slug": "contactor-2",
+    "name": "Double-pole Contactor 2",
+    "kind": "contactor",
+    "on_threshold_kw": 0.129,
+    "high_usage_enabled": false
+  }
+]

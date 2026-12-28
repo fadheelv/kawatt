@@ -1,0 +1,80 @@
+{
+  "pelletizer-1": {
+    "rows": 5474431,
+    "duplicates": 94087,
+    "above_limit": 419,
+    "below_limit": 306,
+    "negative_to_zero": 976811,
+    "limit_w": 134353.0,
+    "first": "2017-10-30T22:54:10+00:00",
+    "last": "2018-04-03T21:48:49+00:00",
+    "coverage_of_seconds": 0.4019,
+    "days_with_data": 77,
+    "valid_slots": 5980
+  },
+  "pelletizer-2": {
+    "rows": 5389689,
+    "duplicates": 27030,
+    "above_limit": 303,
+    "below_limit": 29874,
+    "negative_to_zero": 1053426,
+    "limit_w": 131952.6,
+    "first": "2017-10-30T22:54:11+00:00",
+    "last": "2018-04-03T21:48:48+00:00",
+    "coverage_of_seconds": 0.4006,
+    "days_with_data": 77,
+    "valid_slots": 5922
+  },
+  "exhaust-fan-1": {
+    "rows": 5501067,
+    "duplicates": 93872,
+    "above_limit": 21,
+    "below_limit": 42566,
+    "negative_to_zero": 864535,
+    "limit_w": 6964.5,
+    "first": "2017-10-30T22:54:11+00:00",
+    "last": "2018-04-03T21:48:48+00:00",
+    "coverage_of_seconds": 0.4039,
+    "days_with_data": 78,
+    "valid_slots": 5961
+  },
+  "exhaust-fan-2": {
+    "rows": 5386443,
+    "duplicates": 21863,
+    "above_limit": 204,
+    "below_limit": 2,
+    "negative_to_zero": 1365179,
+    "limit_w": 9729.7,
+    "first": "2017-10-30T22:54:12+00:00",
+    "last": "2018-04-03T21:48:49+00:00",
+    "coverage_of_seconds": 0.4007,
+    "days_with_data": 77,
+    "valid_slots": 5962
+  },
+  "contactor-1": {
+    "rows": 5504827,
+    "duplicates": 97295,
+    "above_limit": 30,
+    "below_limit": 1,
+    "negative_to_zero": 1277257,
+    "limit_w": 2111.4,
+    "first": "2017-10-30T22:54:11+00:00",
+    "last": "2018-04-03T21:48:49+00:00",
+    "coverage_of_seconds": 0.4039,
+    "days_with_data": 78,
+    "valid_slots": 6013
+  },
+  "contactor-2": {
+    "rows": 5400990,
+    "duplicates": 14890,
+    "above_limit": 1,
+    "below_limit": 0,
+    "negative_to_zero": 1195573,
+    "limit_w": 2054.4,
+    "first": "2017-10-30T22:54:11+00:00",
+    "last": "2018-04-03T21:48:49+00:00",
+    "coverage_of_seconds": 0.4023,
+    "days_with_data": 78,
+    "valid_slots": 5986
+  }
+}
