@@ -33,9 +33,26 @@ body {
 
 .branch,
 .layer {
-  transition: opacity 150ms;
+  transition:
+    opacity 200ms,
+    fill 200ms;
 }
+
+/* How it works: one batch of readings on its way. */
+.batch {
+  left: calc(100% - 0.75rem);
+  animation: batch 1.6s cubic-bezier(0.45, 0, 0.3, 1);
+}
+@keyframes batch {
+  from {
+    left: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .batch {
+    animation: none;
+  }
   .branch,
   .layer {
     transition: none;

@@ -105,3 +105,9 @@ test('alerts are grouped by the day they began', async () => {
   const days = await screen.findAllByRole('heading', { level: 2 })
   expect(days.map((d) => d.textContent)).toEqual(['Wed 28 Mar', 'Tue 27 Mar'])
 })
+
+test('high usage shows how much came on top of the usual power', async () => {
+  serve(page([alert({ kw: 331, usual_kw: 253 })]))
+  open('/alerts')
+  expect(await screen.findByText('78 kW more')).toBeInTheDocument()
+})

@@ -1,4 +1,4 @@
-import { Fragment, type PointerEvent } from 'react'
+import { Fragment, useMemo, type PointerEvent } from 'react'
 import type { FactoryDay } from '../lib/api'
 import {
   HOUR_MS,
@@ -6,11 +6,11 @@ import {
   gridLines,
   groupOf,
   groupPower,
-  peakKw,
   periodsOf,
   slotCount,
   slotTime,
   totalAt,
+  type PowerGroup,
 } from '../lib/day'
 import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
 import { useWidth } from '../lib/useWidth'
@@ -21,9 +21,20 @@ const READOUT = 246
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const iso = (time: number) => new Date(time).toISOString()
 
+export interface Moving {
+  /** Times in slots since 1970. */
+  now: number
+  cursor: number
+  max: number
+  /** In the order of the machines. */
+  powers: number[]
+}
+
 /**
  * Stacked power of the last 24 hours. Moving along it lets the visitor look back. When wires
  * continue it on the right, the chosen moment flows on to them, and later power is an outline.
+ *
+ * `at` is the chosen slot, for the text. `moving` is what is drawn, on its way there.
  */
 export function DayChart(props: {
   day: FactoryDay
@@ -32,89 +43,58 @@ export function DayChart(props: {
   plot: number
   wired: boolean
   focus: string | null
-  onLook: (slot: number | null) => void
+  moving: Moving
+  onLook: (time: number | null) => void
 }) {
   const { day, at, top, plot, wired, focus, onLook } = props
+  const { max, powers } = props.moving
   const [ref, width] = useWidth<HTMLDivElement>()
   const height = top + plot + BOTTOM
   const base = top + plot
-  // The last machine lies at the bottom, in the same order as the list beside the chart.
-  const groups = groupPower(day).reverse()
   const slots = slotCount(day)
   const start = slotTime(day, 0)
   const now = slotTime(day, slots)
   const midnight = Date.parse(day.midnight!)
-  const max = peakKw(day)
   const x = (time: number) => LEFT + ((time - start) / (now - start)) * (width - LEFT)
   const y = (kw: number) => base - (kw / max) * plot
-  const tops = groups.map(() => Array<number>(slots).fill(0))
-  for (let i = 0; i < slots; i++) {
-    let level = 0
-    groups.forEach((g, n) => (tops[n]![i] = level += g.kw[i] ?? 0))
-  }
-  const known = groups.reduce(
-    (all, g) => all.map((k, i) => k || g.kw[i] !== null),
-    Array<boolean>(slots).fill(false),
+
+  // The last machine lies at the bottom, in the same order as the list beside the chart.
+  const groups = useMemo(() => groupPower(day).reverse(), [day])
+  const drawn = useMemo(
+    () => draw(day, groups, { width, base, plot, max }),
+    [day, groups, width, base, plot, max],
   )
   const dim = (key: string) => (focus && groupOf(focus) !== key ? 0.2 : 1)
-
-  /** Slots are drawn as steps, because each value is an average over 15 minutes. */
-  function area(upper: number[], lower: number[] | undefined): string {
-    return periodsOf(known)
-      .map(([a, b]) => {
-        let forth = ''
-        let back = ''
-        for (let i = a; i < b; i++) {
-          const [x0, x1] = [x(slotTime(day, i)).toFixed(1), x(slotTime(day, i + 1)).toFixed(1)]
-          const [u, l] = [y(upper[i]!).toFixed(1), y(lower?.[i] ?? 0).toFixed(1)]
-          forth += `${forth ? 'L' : 'M'}${x0} ${u}H${x1}`
-          back = `L${x1} ${l}H${x0}${back}`
-        }
-        return `${forth}${back}Z`
-      })
-      .join('')
-  }
-
-  const expectedLine = day.expected_kw
-    ?.map((kw, hour) => [midnight + hour * HOUR_MS, kw] as const)
-    .filter(([time]) => time < now)
-    .map(([time, kw], i) => {
-      const [x0, x1] = [x(Math.max(time, start)), x(Math.min(time + HOUR_MS, now))]
-      return `${i ? 'L' : 'M'}${x0.toFixed(1)} ${y(kw).toFixed(1)}H${x1.toFixed(1)}`
-    })
-    .join('')
 
   const step = (width < 560 ? 12 : 6) * HOUR_MS
   const ticks: number[] = []
   for (let t = midnight - 24 * HOUR_MS; t < now; t += step) if (t >= start) ticks.push(t)
 
-  const cursor = at === null ? null : slotTime(day, at)
   const shown = at ?? slots - 1
-
-  const cursorX = cursor === null ? x(now) : x(cursor + (wired ? SLOT_MS : SLOT_MS / 2))
-  const flowing = wired && at !== null
-  const later = flowing
-    ? periodsOf(known.map((k, i) => k && i > at))
-        .map(([a, b]) => {
-          let line = ''
-          for (let i = a; i < b; i++)
-            line += `${line ? 'L' : 'M'}${x(slotTime(day, i)).toFixed(1)} ${y(tops.at(-1)![i]!).toFixed(1)}H${x(slotTime(day, i + 1)).toFixed(1)}`
-          return line
-        })
-        .join('')
-    : ''
+  // New data slides in from the right.
+  const behind = (now / SLOT_MS - props.moving.now) * ((width - LEFT) / slots)
+  const slide = `translate(${behind.toFixed(2)})`
+  const left = (props.moving.now - props.moving.cursor) * ((width - LEFT) / slots)
+  const cursorX = clamp(width - left, LEFT, width)
+  const flowing = wired && left > 0.1
+  const flow = groups.map((g) =>
+    day.machines.reduce((kw, m, i) => kw + (groupOf(m.slug) === g.key ? (powers[i] ?? 0) : 0), 0),
+  )
 
   function follow(event: PointerEvent<HTMLInputElement>) {
     const box = event.currentTarget.getBoundingClientRect()
-    const slot = Math.floor(((event.clientX - box.left) / box.width) * slots)
-    onLook(slot >= slots - 1 ? null : Math.max(0, slot))
+    const time = start + clamp((event.clientX - box.left) / box.width, 0, 1) * (now - start)
+    onLook(time >= now - SLOT_MS ? null : time)
   }
 
   return (
     <div ref={ref} className="plot relative">
       <svg width={width} height={height} className="block w-full" aria-hidden="true">
         <clipPath id="until-cursor">
-          <rect x="0" y="0" width={flowing ? cursorX : width} height={height} />
+          <rect x={LEFT} width={(flowing ? cursorX : width) - LEFT} height={height} />
+        </clipPath>
+        <clipPath id="after-cursor">
+          <rect x={cursorX} width={width - cursorX} height={height} />
         </clipPath>
         {gridLines(max).map((kw) => (
           <g key={kw}>
@@ -130,82 +110,84 @@ export function DayChart(props: {
             </text>
           </g>
         ))}
-        {periodsOf(day.simulated).map(([a, b]) => (
-          <rect
-            key={slotTime(day, a)}
-            x={x(slotTime(day, a))}
-            y={top - 8}
-            width={x(slotTime(day, b)) - x(slotTime(day, a))}
-            height="5"
-            fill="var(--color-line-dark)"
-          />
-        ))}
-        {groups.map((g, n) => (
-          <path
-            key={g.key}
-            d={area(tops[n]!, tops[n - 1])}
-            fill={g.color}
-            opacity={dim(g.key)}
-            clipPath="url(#until-cursor)"
-            className="layer"
-          />
-        ))}
-        {flowing &&
-          groups.map((g, n) => {
-            const [upper, lower] = [y(tops[n]![at]!), y(tops[n - 1]?.[at] ?? 0)]
-            return (
-              <rect
+        <g transform={slide}>
+          {periodsOf(day.simulated).map(([a, b]) => (
+            <rect
+              key={slotTime(day, a)}
+              x={x(slotTime(day, a))}
+              y={top - 8}
+              width={x(slotTime(day, b)) - x(slotTime(day, a))}
+              height="5"
+              fill="var(--color-line-dark)"
+            />
+          ))}
+        </g>
+        <g clipPath="url(#until-cursor)">
+          <g transform={slide}>
+            {groups.map((g, n) => (
+              <path
                 key={g.key}
-                x={cursorX}
-                y={upper}
-                width={width - cursorX}
-                height={lower - upper}
+                d={drawn.areas[n]}
                 fill={g.color}
                 opacity={dim(g.key)}
+                className="layer"
               />
+            ))}
+            {/* The white edge keeps the line visible on top of the colours. */}
+            <path d={drawn.expected} fill="none" stroke="var(--color-paper)" strokeWidth="4" />
+            <path
+              d={drawn.expected}
+              fill="none"
+              stroke="var(--color-ink)"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+          </g>
+        </g>
+        {flowing && (
+          <g clipPath="url(#after-cursor)">
+            {groups.map((g, n) => {
+              const below = flow.slice(0, n).reduce((a, b) => a + b, 0)
+              return (
+                <rect
+                  key={g.key}
+                  x={cursorX}
+                  y={y(below + flow[n]!)}
+                  width={width - cursorX}
+                  height={(flow[n]! / max) * plot}
+                  fill={g.color}
+                  opacity={dim(g.key)}
+                  className="layer"
+                />
+              )
+            })}
+            <g transform={slide} fill="none">
+              <path d={drawn.outline} stroke="var(--color-paper)" strokeWidth="4" />
+              <path d={drawn.outline} stroke="var(--color-ink)" strokeWidth="1.5" />
+            </g>
+          </g>
+        )}
+        <g transform={slide}>
+          {ticks.map((t) => {
+            const hour = formatFactoryHour(iso(t))
+            const newDay = hour === '00:00'
+            return (
+              <g key={t}>
+                <path d={`M${x(t)} ${base}V${base + 5}`} stroke="var(--color-line-dark)" />
+                <text
+                  x={x(t)}
+                  y={height - 6}
+                  textAnchor={x(t) > width - 30 ? 'end' : x(t) < LEFT + 10 ? 'start' : 'middle'}
+                  fontSize="13"
+                  fill={newDay ? 'var(--color-ink)' : 'var(--color-ink-soft)'}
+                >
+                  {newDay ? formatFactoryTime(iso(t)).split(',')[0] : hour}
+                </text>
+              </g>
             )
           })}
-        {later && <path d={later} fill="none" stroke="var(--color-paper)" strokeWidth="4" />}
-        {later && <path d={later} fill="none" stroke="var(--color-ink)" strokeWidth="1.5" />}
-        {ticks.map((t) => {
-          const hour = formatFactoryHour(iso(t))
-          const newDay = hour === '00:00'
-          return (
-            <g key={t}>
-              <path d={`M${x(t)} ${base}V${base + 5}`} stroke="var(--color-line-dark)" />
-              <text
-                x={x(t)}
-                y={height - 6}
-                textAnchor={x(t) > width - 30 ? 'end' : x(t) < LEFT + 10 ? 'start' : 'middle'}
-                fontSize="13"
-                fill={newDay ? 'var(--color-ink)' : 'var(--color-ink-soft)'}
-              >
-                {newDay ? formatFactoryTime(iso(t)).split(',')[0] : hour}
-              </text>
-            </g>
-          )
-        })}
-        {expectedLine && (
-          // The white edge keeps the line visible on top of the colours.
-          <path
-            d={expectedLine}
-            clipPath="url(#until-cursor)"
-            fill="none"
-            stroke="var(--color-paper)"
-            strokeWidth="4"
-          />
-        )}
-        {expectedLine && (
-          <path
-            d={expectedLine}
-            clipPath="url(#until-cursor)"
-            fill="none"
-            stroke="var(--color-ink)"
-            strokeWidth="2"
-            strokeDasharray="4 3"
-          />
-        )}
-        {(at !== null || !wired) && (
+        </g>
+        {(flowing || !wired) && (
           <path d={`M${cursorX} ${top - 8}V${base}`} stroke="var(--color-ink)" strokeWidth="2" />
         )}
         {wired && (
@@ -215,7 +197,7 @@ export function DayChart(props: {
             strokeWidth="3"
           />
         )}
-        {flowing && (
+        {wired && at !== null && (
           <text
             data-testid="moment"
             x={clamp(cursorX, LEFT + 80, width - 85)}
@@ -268,7 +250,7 @@ export function DayChart(props: {
         value={shown}
         onChange={(event) => {
           const slot = Number(event.target.value)
-          onLook(slot === slots - 1 ? null : slot)
+          onLook(slot === slots - 1 ? null : slotTime(day, slot) + SLOT_MS / 2)
         }}
         onPointerMove={follow}
         onPointerDown={follow}
@@ -277,4 +259,53 @@ export function DayChart(props: {
       />
     </div>
   )
+}
+
+/** The shapes that only change with the data and the size, not while the cursor moves. */
+function draw(
+  day: FactoryDay,
+  groups: PowerGroup[],
+  size: { width: number; base: number; plot: number; max: number },
+) {
+  const slots = slotCount(day)
+  const x = (slot: number) => (LEFT + (slot / slots) * (size.width - LEFT)).toFixed(1)
+  const y = (kw: number) => (size.base - (kw / size.max) * size.plot).toFixed(1)
+  const tops = groups.map(() => Array<number>(slots).fill(0))
+  const known = Array<boolean>(slots).fill(false)
+  for (let i = 0; i < slots; i++) {
+    let level = 0
+    groups.forEach((g, n) => {
+      tops[n]![i] = level += g.kw[i] ?? 0
+      if (g.kw[i] !== null) known[i] = true
+    })
+  }
+  const periods = periodsOf(known)
+
+  /** Steps, because each value is an average over 15 minutes. */
+  const line = ([a, b]: [number, number], kw: number[]) => {
+    let path = ''
+    for (let i = a; i < b; i++) path += `${path ? 'L' : 'M'}${x(i)} ${y(kw[i]!)}H${x(i + 1)}`
+    return path
+  }
+  const areas = groups.map((_, n) =>
+    periods
+      .map(([a, b]) => {
+        let back = ''
+        for (let i = a; i < b; i++) back = `L${x(i + 1)} ${y(tops[n - 1]?.[i] ?? 0)}H${x(i)}${back}`
+        return `${line([a, b], tops[n]!)}${back}Z`
+      })
+      .join(''),
+  )
+  const outline = periods.map((period) => line(period, tops.at(-1)!)).join('')
+
+  const midnight = (Date.parse(day.midnight!) - slotTime(day, 0)) / SLOT_MS
+  const expected = (day.expected_kw ?? [])
+    .map((kw, hour) => [midnight + hour * 4, kw] as const)
+    .filter(([slot]) => slot < slots && slot + 4 > 0)
+    .map(([slot, kw], i) => {
+      const end = Math.min(slot + 4, slots)
+      return `${i ? 'L' : 'M'}${x(Math.max(slot, 0))} ${y(kw)}H${x(end)}`
+    })
+    .join('')
+  return { areas, outline, expected }
 }

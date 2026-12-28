@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { alert, factoryDay } from '../test/data'
 import { open, serve, summary } from '../test/server'
 
@@ -283,21 +283,57 @@ test('the chart shows the numbers of the chosen moment next to the cursor', asyn
   expect(readout).toHaveTextContent('Fans and contactors10 kW')
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+/** Playing follows the clock of the browser, so the tests turn it by hand. */
+function clock() {
+  let now = 0
+  let id = 0
+  const waiting = new Map<number, FrameRequestCallback>()
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((step) => {
+    waiting.set(++id, step)
+    return id
+  })
+  vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation((frame) => {
+    waiting.delete(frame)
+  })
+  return (ms: number) =>
+    act(() => {
+      now += ms
+      const steps = [...waiting.values()]
+      waiting.clear()
+      steps.forEach((step) => step(now))
+    })
+}
+
 test('plays the last 24 hours and ends at the present', async () => {
   serve({ '/summary': summary(), '/factory/day': factoryDay() })
   open('/')
-  await userEvent.click(await screen.findByRole('button', { name: 'Play' }))
+  const play = await screen.findByRole('button', { name: 'Play' })
+  const pass = clock()
+  fireEvent.click(play)
+  pass(0)
   expect(screen.getByTestId('factory-power')).toHaveTextContent('500 kW')
-  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
-  expect(await screen.findByRole('button', { name: 'Play' })).toBeInTheDocument()
+  pass(130)
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('480 kW')
+  pass(1000)
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   expect(screen.getByTestId('factory-power')).toHaveTextContent('180 kW')
 })
 
 test('pausing keeps the moment', async () => {
   serve({ '/summary': summary(), '/factory/day': factoryDay() })
   open('/')
-  await userEvent.click(await screen.findByRole('button', { name: 'Play' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+  const play = await screen.findByRole('button', { name: 'Play' })
+  const pass = clock()
+  fireEvent.click(play)
+  pass(130)
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+  pass(1000)
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('480 kW')
   expect(screen.getByRole('button', { name: 'Back to now' })).toBeInTheDocument()
 })
 

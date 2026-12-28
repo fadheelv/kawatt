@@ -10,11 +10,14 @@ export function PageTitle({ title, children }: { title: string; children?: React
 }
 
 /** Every page below the overview has the same two columns: what it is about, and the content. */
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section(props: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="grid gap-x-12 gap-y-4 border-t border-line py-8 lg:grid-cols-[14rem_1fr]">
-      <h2 className="text-lg leading-snug font-semibold">{title}</h2>
-      <div className="min-w-0">{children}</div>
+      <div>
+        <h2 className="text-lg leading-snug font-semibold">{props.title}</h2>
+        {props.aside}
+      </div>
+      <div className="min-w-0">{props.children}</div>
     </section>
   )
 }

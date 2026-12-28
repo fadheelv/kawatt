@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { PageTitle, Section } from '../components/Page'
+import { PageTitle, Section, Stat } from '../components/Page'
 import alerts from '../reports/alerts.json'
 import quality from '../reports/data_quality.json'
 import forecast from '../reports/forecast.json'
@@ -27,6 +27,7 @@ export function About() {
   const factory = forecast.series.factory
   const coverage = slugs.map((slug) => quality[slug].coverage_of_seconds)
   const average = Math.round((coverage.reduce((a, b) => a + b, 0) / coverage.length) * 100)
+  const rows = slugs.reduce((sum, slug) => sum + quality[slug].rows, 0)
   return (
     <article className="leading-relaxed">
       <PageTitle title="About the data">
@@ -43,6 +44,19 @@ export function About() {
           alerts, power and energy as simulated, and the forecast ignores them.
         </p>
       </PageTitle>
+      <div className="mb-10 grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-1">
+          <Stat label="Readings in the recording" value={`${(rows / 1e6).toFixed(1)} million`}>
+            <p>One per machine and second, before cleaning</p>
+          </Stat>
+        </div>
+        <Stat label="Machines" value={String(slugs.length)}>
+          <p>The milling machines had too little data</p>
+        </Stat>
+        <Stat label="Time with readings" value={`${average}%`}>
+          <p>Of October 2017 to April 2018</p>
+        </Stat>
+      </div>
 
       <Section title="Source">
         <p className="max-w-prose">
@@ -173,6 +187,11 @@ function Row({ name, children }: { name: string; children: string[] }) {
       {children.map((value, i) => (
         <td key={i} className="py-2 pr-4 text-right whitespace-nowrap">
           {value}
+          {value.endsWith('%') && (
+            <span className="mt-1 ml-auto block h-1.5 w-10 bg-line sm:w-20" aria-hidden="true">
+              <span className="block h-full bg-ink" style={{ width: value }} />
+            </span>
+          )}
         </td>
       ))}
     </tr>

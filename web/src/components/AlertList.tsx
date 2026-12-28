@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { Alert } from '../lib/api'
 import { formatFactoryTime, formatPeriod } from '../lib/format'
+import { MoreThanUsual } from './MoreThanUsual'
 import { SimulatedLabel } from './SimulatedLabel'
 import { StatusBadge } from './StatusBadge'
 
@@ -29,6 +30,7 @@ export function AlertList({ alerts, names }: { alerts: Alert[]; names?: Map<stri
               {alert.scenario && <SimulatedLabel />}
             </div>
             <p className="mt-1">{alert.reason}</p>
+            <MoreThanUsual alert={alert} />
           </div>
           <p className="text-sm text-ink-soft sm:text-right">
             {alert.closed_at === null

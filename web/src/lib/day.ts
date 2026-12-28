@@ -1,4 +1,5 @@
 import type { FactoryDay } from './api'
+import { formatFactoryHour } from './format'
 
 export const SLOT_MS = 15 * 60_000
 export const HOUR_MS = 60 * 60_000
@@ -98,6 +99,14 @@ export function periodsOf(marks: boolean[]): [number, number][] {
   return periods
 }
 
+/** Start and length of a period as parts of its factory day. It stops at midnight. */
+export function spanInDay(from: string, to: string): [number, number] {
+  const [hour, minute] = formatFactoryHour(from).split(':').map(Number)
+  const start = (hour! + minute! / 60) / 24
+  const length = (Date.parse(to) - Date.parse(from)) / (24 * HOUR_MS)
+  return [start, Math.max(0, Math.min(length, 1 - start))]
+}
+
 export function expectedSoFar(day: FactoryDay, now: number): number | null {
   if (!day.expected_kw || !day.midnight) return null
   const hours = (now - Date.parse(day.midnight)) / HOUR_MS
@@ -105,6 +114,17 @@ export function expectedSoFar(day: FactoryDay, now: number): number | null {
     (total, kw, hour) => total + kw * Math.min(1, Math.max(0, hours - hour)),
     0,
   )
+}
+
+/** Average total of every finished hour of today. Null when readings are missing. */
+export function measuredHours(day: FactoryDay): (number | null)[] {
+  const first = (Date.parse(day.midnight!) - slotTime(day, 0)) / SLOT_MS
+  return Array.from({ length: 24 }, (_, hour) => {
+    const slot = first + hour * 4
+    if (slot < 0 || slot + 4 > slotCount(day)) return null
+    const total = sum([0, 1, 2, 3].map((i) => totalAt(day, slot + i)))
+    return total === null ? null : total / 4
+  })
 }
 
 export interface Wire {

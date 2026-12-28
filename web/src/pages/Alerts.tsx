@@ -5,6 +5,7 @@ import { PageTitle, Section } from '../components/Page'
 import { StateNotice } from '../components/StateNotice'
 import { statusLabel } from '../components/StatusBadge'
 import { ApiError, useAlerts, useSummary, type Alert, type AlertKind } from '../lib/api'
+import { spanInDay } from '../lib/day'
 import { formatFactoryTime } from '../lib/format'
 
 const KINDS: AlertKind[] = ['high_usage', 'off_hours', 'offline']
@@ -78,10 +79,25 @@ export function Alerts() {
           </p>
         )}
         {items && items.length > 0 && (
-          <p className="mb-4 text-sm text-ink-soft">Times are factory time (Brazil).</p>
+          <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
+            <p>Times are factory time (Brazil).</p>
+            <p className="flex items-center gap-2">
+              <span className="h-3 w-1.5 bg-alert" aria-hidden="true" /> Alert
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="h-3 w-1.5 bg-ink" aria-hidden="true" /> No sensor data
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="h-3 w-5 bg-line" aria-hidden="true" /> Closed hours
+            </p>
+          </div>
         )}
         {[...byDay(items ?? [])].map(([day, group]) => (
-          <Section key={day} title={day}>
+          <Section
+            key={day}
+            title={day}
+            aside={<DayStrip alerts={group} now={summary.data?.factory_time ?? null} />}
+          >
             <AlertList alerts={group} names={names} />
           </Section>
         ))}
@@ -97,6 +113,41 @@ export function Alerts() {
         )}
       </div>
     </>
+  )
+}
+
+/** Where in the day the alerts were. The factory closes from 17:00 to 21:00 on weekdays. */
+function DayStrip({ alerts, now }: { alerts: Alert[]; now: string | null }) {
+  const weekend = /^S/.test(formatFactoryTime(alerts[0]!.opened_at))
+  return (
+    <div className="mt-3 max-w-xs text-xs text-ink-soft" aria-hidden="true">
+      <div className="relative h-6 border-b border-line-dark">
+        {!weekend && (
+          <span
+            className="absolute inset-y-0 bg-line"
+            style={{ left: `${(17 / 24) * 100}%`, width: `${(4 / 24) * 100}%` }}
+          />
+        )}
+        {alerts.map((alert) => {
+          const [start, length] = spanInDay(
+            alert.opened_at,
+            alert.closed_at ?? now ?? alert.opened_at,
+          )
+          return (
+            <span
+              key={alert.id}
+              className={`absolute bottom-0 min-w-1 ${alert.kind === 'offline' ? 'z-10 h-2 bg-ink' : 'h-4 bg-alert'}`}
+              style={{ left: `${start * 100}%`, width: `${length * 100}%` }}
+            />
+          )
+        })}
+      </div>
+      <div className="mt-1 flex justify-between">
+        <span>00:00</span>
+        <span>12:00</span>
+        <span>24:00</span>
+      </div>
+    </div>
   )
 }
 

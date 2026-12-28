@@ -4,9 +4,11 @@ import {
   expectedSoFar,
   gridLines,
   groupPower,
+  measuredHours,
   periodsOf,
   slotAt,
   slotTime,
+  spanInDay,
   totalAt,
   wiresFrom,
   workedExample,
@@ -87,4 +89,16 @@ test('grid lines are round numbers below the largest value', () => {
   expect(gridLines(338)).toEqual([0, 100, 200, 300])
   expect(gridLines(20)).toEqual([0, 5, 10, 15, 20])
   expect(gridLines(3.7)).toEqual([0, 1, 2, 3])
+})
+
+test('an alert takes its place in the factory day and stops at midnight', () => {
+  expect(spanInDay('2018-03-28T21:00:00Z', '2018-03-28T22:30:00Z')).toEqual([0.75, 0.0625])
+  const [start, length] = spanInDay('2018-03-29T02:00:00Z', '2018-03-29T05:00:00Z')
+  expect(start + length).toBeCloseTo(1)
+})
+
+test('an hour of today counts once all of it was measured', () => {
+  const day = factoryDay({ power: [[1, 2, 3, 4, 5, null, 5, 5, 9]] })
+  const hours = measuredHours({ ...day, midnight: day.start })
+  expect(hours.slice(0, 3)).toEqual([2.5, null, null])
 })

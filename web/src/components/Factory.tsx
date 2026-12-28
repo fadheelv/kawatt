@@ -24,6 +24,7 @@ import {
   formatPercent,
   formatRupiah,
 } from '../lib/format'
+import { useEased } from '../lib/useEased'
 import { useWidth } from '../lib/useWidth'
 import { DayChart } from './DayChart'
 import { Stat } from './Page'
@@ -36,13 +37,14 @@ const HEAD = 48
 const WIDE = 920
 /** Thickness of a wire at its machine, compared with the stack it leaves. */
 const TAPER = 0.24
-const PLAY_MS = 90
+/** Real milliseconds for 15 minutes while playing. */
+const PLAY_MS = 125
 
 /** The whole factory at one moment: now, or any time in the last 24 hours. */
 export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }) {
   // A time and not a slot, so the moment stays the same when new data moves the window.
   const [lookedAt, setLookedAt] = useState<number | null>(null)
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState<{ from: number; since: number } | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [ref, width] = useWidth<HTMLDivElement>()
   const wide = width >= WIDE
@@ -66,17 +68,19 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
 
   useEffect(() => {
     if (!playing || !timeline) return
-    const timer = setTimeout(() => {
-      const next = (lookedAt ?? 0) + SLOT_MS
-      const ends = next >= slotTime(timeline, slotCount(timeline) - 1)
-      setLookedAt(ends ? null : next)
-      if (ends) setPlaying(false)
-    }, PLAY_MS)
-    return () => clearTimeout(timer)
-  }, [playing, lookedAt, timeline])
+    let frame = requestAnimationFrame(function step(clock) {
+      const passed = Math.max(0, clock - playing.since)
+      const time = Math.max(slotTime(timeline, 0), playing.from + (passed / PLAY_MS) * SLOT_MS)
+      const ended = time >= slotTime(timeline, slotCount(timeline) - 1)
+      setLookedAt(ended ? null : time)
+      if (ended) setPlaying(null)
+      else frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [playing, timeline])
 
   function look(time: number | null) {
-    setPlaying(false)
+    setPlaying(null)
     setLookedAt(time)
   }
 
@@ -84,10 +88,18 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
   const rows = summary.machines.length * ROW
   const joined = wide && timeline !== undefined
   const usual = summary.machines.reduce((sum, m) => sum + (m.usual_kw ?? 0), 0)
-  const pxPerKw = joined ? rows / peakKw(timeline) : (ROW * 1.2) / Math.max(1, usual, total ?? 0)
-  const shown = joined
+  const target = joined
     ? summary.machines.map((m) => powerOf(m.slug)?.[at ?? slotCount(timeline) - 1] ?? null)
     : loads.map((l) => l.kw)
+  const present = timeline ? slotTime(timeline, slotCount(timeline)) / SLOT_MS : 0
+  const [now = 0, cursor = 0, max = 1, ...shown] = useEased([
+    present,
+    past ? lookedAt! / SLOT_MS : present,
+    timeline ? peakKw(timeline) : 1,
+    ...target.map((kw) => kw ?? 0),
+  ])
+  const drawnTotal = shown.reduce((sum, kw) => sum + kw, 0)
+  const pxPerKw = joined ? rows / max : (ROW * 1.2) / Math.max(1, usual, drawnTotal)
   const stack = shown.reduce<number>((sum, kw) => sum + (hasPower(kw) ? kw : 0), 0)
   const wires = wiresFrom(shown, {
     pxPerKw,
@@ -171,8 +183,10 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
           <button
             type="button"
             onClick={() => {
-              if (!playing) setLookedAt(at === null ? slotTime(timeline, 0) : lookedAt)
-              setPlaying(!playing)
+              if (playing) return setPlaying(null)
+              const from = at === null ? slotTime(timeline, 0) : lookedAt!
+              setLookedAt(from)
+              setPlaying({ from, since: performance.now() })
             }}
             className="flex cursor-pointer items-center gap-2 rounded-md bg-ink px-3.5 py-1.5 text-sm font-medium text-paper hover:bg-ink-soft"
           >
@@ -225,7 +239,8 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
               plot={joined ? rows : 210}
               wired={joined}
               focus={focus}
-              onLook={(slot) => look(slot === null ? null : slotTime(timeline, slot))}
+              moving={{ now, cursor, max, powers: shown }}
+              onLook={look}
             />
           </div>
         )}
@@ -319,7 +334,7 @@ function AllOff({ day, onLook }: { day?: FactoryDay; onLook: (time: number) => v
       {time !== null && (
         <button
           type="button"
-          onClick={() => onLook(time)}
+          onClick={() => onLook(time + SLOT_MS / 2)}
           className="cursor-pointer font-semibold underline underline-offset-4"
         >
           See that moment

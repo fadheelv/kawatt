@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { MoreThanUsual } from '../components/MoreThanUsual'
 import { PageTitle, Section, Stat } from '../components/Page'
 import { StateNotice } from '../components/StateNotice'
 import { SimulatedLabel } from '../components/SimulatedLabel'
@@ -13,7 +14,7 @@ import {
   type FactoryDay,
   type Summary,
 } from '../lib/api'
-import { workedExample, type Example } from '../lib/day'
+import { measuredHours, workedExample, type Example } from '../lib/day'
 import { formatFactoryTime, formatKw, formatKwh, formatPeriod } from '../lib/format'
 import { SOURCE_CODE } from '../lib/links'
 
@@ -52,13 +53,19 @@ export function HowItWorks() {
       </PageTitle>
       {stats?.replay_from && (
         <div className="mb-10">
-          <div className="flex flex-wrap gap-x-14 gap-y-4">
+          <div className="relative mb-4 h-3" aria-hidden="true">
+            <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-ink" />
+            {/* A new key starts the movement again, so it runs once whenever readings arrive. */}
+            <span key={stats.readings} className="batch absolute top-0 size-3 bg-machine-2" />
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
+            <Stat label="Machines measured" value={count(summary.data?.machines.length ?? 6)} />
             <Stat label="Readings stored" value={count(stats.readings)} />
-            <Stat label="15-minute slots calculated" value={count(stats.slots)} />
+            <Stat label="15-minute slots" value={count(stats.slots)} />
             <Stat label="Alerts raised" value={count(stats.alerts)} />
           </div>
           <p className="text-sm text-ink-soft">
-            {`Since the replay began at ${formatFactoryTime(stats.replay_from)}, factory time`}
+            {`Since the replay began at ${formatFactoryTime(stats.replay_from)}, factory time. The mark on the line moves when new readings arrive.`}
           </p>
         </div>
       )}
@@ -231,32 +238,46 @@ function LatestAlert({ alert, names }: { alert: Alert; names: Map<string, string
         {alert.scenario && <SimulatedLabel />}
       </div>
       <p className="mt-1">{alert.reason}</p>
+      <MoreThanUsual alert={alert} />
     </Exhibit>
   )
 }
 
 function ExpectedHours({ day, hours }: { day: FactoryDay; hours: number[] }) {
-  const largest = Math.max(1, ...hours)
+  const measured = measuredHours(day)
+  const largest = Math.max(1, ...hours, ...measured.map((kw) => kw ?? 0))
   const total = hours.reduce((a, b) => a + b, 0)
   const date = formatFactoryTime(day.midnight!).split(',')[0]
   return (
     <Exhibit title={`${formatKwh(total)} expected on ${date}`}>
-      <div
-        className="mt-3 flex h-20 items-end gap-0.5 border-b border-line-dark"
-        aria-hidden="true"
-      >
+      <div className="mt-3 flex h-28 gap-0.5 border-b border-line-dark" aria-hidden="true">
         {hours.map((kw, hour) => (
-          <span
-            key={hour}
-            className="flex-1 bg-ink-soft"
-            style={{ height: `${(kw / largest) * 100}%` }}
-          />
+          <span key={hour} className="relative flex-1">
+            <span
+              className="absolute inset-x-0 bottom-0 bg-line-dark"
+              style={{ height: `${(kw / largest) * 100}%` }}
+            />
+            {measured[hour] != null && (
+              <span
+                className="absolute inset-x-0 h-1 translate-y-1/2 bg-ink"
+                style={{ bottom: `${(measured[hour] / largest) * 100}%` }}
+              />
+            )}
+          </span>
         ))}
       </div>
       <div className="mt-1 flex justify-between text-xs text-ink-soft" aria-hidden="true">
         <span>00:00</span>
         <span>12:00</span>
         <span>24:00</span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-5 text-sm">
+        <span className="flex items-center gap-2">
+          <span className="size-3 bg-line-dark" /> Expected
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="h-1 w-4 bg-ink" /> Measured so far
+        </span>
       </div>
     </Exhibit>
   )
