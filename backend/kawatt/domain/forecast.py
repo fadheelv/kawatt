@@ -28,6 +28,7 @@ class DayForecast:
     kwh: float
     low: float | None
     high: float | None
+    hourly: tuple[float, ...] = ()
 
 
 def hourly_energy(slots: Iterable[tuple[datetime, float]]) -> list[HourEnergy]:
@@ -112,6 +113,7 @@ def forecast_day(history: Sequence[HourEnergy], day: date) -> DayForecast | None
     hourly, errors = learned
     total = sum(hourly)
     if len(errors) < MIN_ERRORS:
-        return DayForecast(day, total, None, None)
+        return DayForecast(day, total, None, None, tuple(hourly))
     low = max(0.0, total + min(0.0, _percentile(errors, 0.1)))
-    return DayForecast(day, total, low, total + max(0.0, _percentile(errors, 0.9)))
+    high = total + max(0.0, _percentile(errors, 0.9))
+    return DayForecast(day, total, low, high, tuple(hourly))

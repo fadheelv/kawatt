@@ -4,25 +4,28 @@ import base64
 import binascii
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, or_, select, tuple_
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import Double, Numeric, and_, cast, func, or_, select, true, tuple_
+from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
 from sqlalchemy.orm import Session
 
 from kawatt.domain.energy import SLOT, slot_start, total_kw
 from kawatt.domain.factory_time import factory_day_bounds, to_factory
 from kawatt.domain.forecast import MODEL_VERSION
 from kawatt.domain.rules import is_running
-from kawatt.models import Alert, EnergySlot, Forecast, Machine, ReplayRun
+from kawatt.models import Alert, EnergySlot, Forecast, Machine, Reading, ReplayRun
 from kawatt.schemas import (
     AlertItem,
     AlertPage,
     DayTotal,
     Estimate,
+    FactoryDay,
     ForecastItem,
     Forecasts,
+    MachineDay,
     MachineNow,
     Point,
     Series,
+    Stats,
     Summary,
     Today,
 )
@@ -145,6 +148,90 @@ def _machine_now(machine, row, current_slot, alerts) -> MachineNow:
         kw=_total(row.avg_kw_phase) if is_current else None,
         usual_kw=_total(row.baseline_kw) if row else None,
         scenario=simulated_alert or (is_current and row.scenario),
+    )
+
+
+def factory_day(session: Session) -> FactoryDay:
+    run = demo_run(session)
+    if run is None:
+        return FactoryDay(
+            start=None, midnight=None, end=None, machines=[], simulated=[], expected_kw=None
+        )
+    now = slot_start(run.clock)
+    start = now - timedelta(days=1)
+    today = to_factory(run.clock).date()
+    midnight, end = factory_day_bounds(today)
+
+    # One row per machine keeps the traffic small: the overview asks every five seconds.
+    slots = (
+        func.generate_series(start, now - SLOT, SLOT)
+        .table_valued("ts")
+        .render_derived(name="slots")
+    )
+    history = select(ReplayRun.id).where(ReplayRun.kind == "history").scalar_subquery()
+    own_run = or_(
+        EnergySlot.run_id == run.id,
+        and_(EnergySlot.run_id == history, EnergySlot.ts < run.start),
+    )
+    kw = cast(func.round(cast(EnergySlot.avg_kw_phase, Numeric), 3), Double)
+    rows = session.execute(
+        select(
+            Machine.slug,
+            Machine.name,
+            func.sum(EnergySlot.kwh).filter(EnergySlot.ts >= midnight),
+            func.array_agg(aggregate_order_by(kw, slots.c.ts)),
+            func.array_agg(
+                aggregate_order_by(func.coalesce(EnergySlot.scenario, False), slots.c.ts)
+            ),
+        )
+        .select_from(Machine)
+        .join(slots, true())
+        .outerjoin(
+            EnergySlot,
+            and_(EnergySlot.machine_id == Machine.id, EnergySlot.ts == slots.c.ts, own_run),
+        )
+        .group_by(Machine.id)
+        .order_by(Machine.id)
+    ).all()
+    # Hourly energy in kWh is the average power of that hour in kW.
+    expected = session.scalar(
+        select(Forecast.hourly_kwh).where(
+            Forecast.machine_id.is_(None),
+            Forecast.day == today,
+            Forecast.model_version == MODEL_VERSION,
+        )
+    )
+    return FactoryDay(
+        start=to_factory(start),
+        midnight=to_factory(midnight),
+        end=to_factory(end),
+        machines=[
+            MachineDay(
+                slug=slug,
+                name=name,
+                today_kwh=kwh,
+                kw=[None if v is None else round(total_kw(v), 2) for v in power],
+            )
+            for slug, name, kwh, power, _ in rows
+        ],
+        simulated=[any(flags) for flags in zip(*(r[-1] for r in rows), strict=True)],
+        expected_kw=[round(v, 1) for v in expected] if expected else None,
+    )
+
+
+def stats(session: Session) -> Stats:
+    run = demo_run(session)
+    if run is None:
+        return Stats(replay_from=None, readings=0, slots=0, alerts=0)
+
+    def count(model) -> int:
+        return session.scalar(select(func.count()).where(model.run_id == run.id)) or 0
+
+    return Stats(
+        replay_from=to_factory(run.start),
+        readings=count(Reading),
+        slots=count(EnergySlot),
+        alerts=count(Alert),
     )
 
 

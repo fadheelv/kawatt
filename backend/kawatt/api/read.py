@@ -7,7 +7,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from kawatt.config import Settings, get_settings
 from kawatt.db import get_sessions
-from kawatt.schemas import AlertKind, AlertPage, Forecasts, Health, Series, Summary
+from kawatt.schemas import (
+    AlertKind,
+    AlertPage,
+    FactoryDay,
+    Forecasts,
+    Health,
+    Series,
+    Stats,
+    Summary,
+)
 from kawatt.services import read
 
 router = APIRouter(tags=["read"])
@@ -20,6 +29,18 @@ def get_summary(
 ) -> Summary:
     with sessions() as session:
         return read.summary(session, settings.tariff_idr_per_kwh)
+
+
+@router.get("/factory/day")
+def get_factory_day(sessions: Sessions) -> FactoryDay:
+    with sessions() as session:
+        return read.factory_day(session)
+
+
+@router.get("/stats")
+def get_stats(sessions: Sessions) -> Stats:
+    with sessions() as session:
+        return read.stats(session)
 
 
 @router.get("/machines/{slug}/series")
