@@ -2,6 +2,8 @@
 
 Machine-level energy monitoring for factories. The name joins the Indonesian word *kawat* (wire) and watt.
 
+**[Open the demo](https://kawatt.vercel.app)**, no account needed.
+
 Kawatt collects power readings from machines, turns them into energy, and points out when something is unusual: a machine that uses more than it normally does, one that runs while the factory is closed, or a sensor that has gone silent. It also estimates how much energy the next day will need.
 
 ![Overview: a chart of the last 24 hours whose stacked power flows on as one wire per machine](docs/images/overview.png)
