@@ -82,6 +82,11 @@ def machines(session: Session) -> dict[str, Machine]:
     return rows
 
 
+@pytest.fixture
+def settings() -> Settings:
+    return make_settings()
+
+
 def make_settings() -> Settings:
     return Settings(
         _env_file=None,

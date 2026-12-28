@@ -1,0 +1,254 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import event, update
+from sqlalchemy.orm import Session
+
+from kawatt.db import get_session, make_engine
+from kawatt.main import create_app
+from kawatt.models import Alert, Forecast, ReplayRun
+
+START = datetime(2018, 3, 28, 12, tzinfo=UTC)
+SLOT = timedelta(minutes=15)
+
+
+def get(client, path, **params):
+    r = client.get(path, params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def send(client, batch, run, slots=1, start=START, **extra):
+    for i in range(slots):
+        r = client.post("/ingest", json=batch(run, start=start + SLOT * i, **extra))
+        assert r.status_code == 200
+
+
+def test_before_any_run_everything_is_empty_not_an_error(client):
+    assert get(client, "/summary")["state"] == "waiting"
+    assert get(client, "/alerts") == {"items": [], "next_cursor": None}
+    assert get(client, "/forecasts")["items"] == []
+    assert get(client, "/machines/pelletizer-1/series")["points"] == []
+
+
+def test_new_run_is_waiting_with_null_values(client, run):
+    body = get(client, "/summary")
+    assert body["state"] == "waiting"
+    assert body["today"] == {"kwh": None, "completeness": 0.0}
+    assert body["tomorrow"] is None
+    assert [m["kw"] for m in body["machines"]] == [None] * 6
+
+
+def test_summary_adds_up_today(client, run, batch):
+    send(client, batch, run, slots=4)
+    body = get(client, "/summary")
+    assert body["state"] == "running"
+    assert body["factory_time"] == "2018-03-28T10:00:00-03:00"
+    assert body["today"]["kwh"] == 6 * 4 * 15.0
+    # Four of the forty slots since midnight.
+    assert body["today"]["completeness"] == pytest.approx(0.1)
+
+
+def test_power_is_three_phase_total(client, run, batch):
+    send(client, batch, run)
+    assert get(client, "/summary")["machines"][0]["kw"] == 60.0
+    assert get(client, "/machines/pelletizer-1/series")["points"][-1]["kw"] == 60.0
+
+
+def test_stopped_after_60_seconds(client, session, run, batch):
+    send(client, batch, run)
+    late = datetime.now(UTC) - timedelta(seconds=61)
+    session.execute(update(ReplayRun).values(last_ingest_at=late))
+    body = get(client, "/summary")
+    assert body["state"] == "stopped"
+    assert body["machines"][0]["kw"] == 60.0
+
+
+def test_missing_slots_are_null_points(client, run, batch):
+    send(client, batch, run)
+    send(client, batch, run, start=START + SLOT * 2)
+    body = get(client, "/machines/pelletizer-1/series", **{"from": START.isoformat()})
+    assert [p["kw"] for p in body["points"]] == [60.0, None, 60.0]
+    assert body["points"][1]["ts"] == "2018-03-28T12:15:00Z"
+
+
+def test_series_defaults_to_48_hours(client, run, batch):
+    send(client, batch, run)
+    points = get(client, "/machines/pelletizer-1/series")["points"]
+    assert len(points) == 48 * 4
+
+
+def test_series_daily_totals_cover_whole_days(client, run, batch):
+    send(client, batch, run, slots=4)
+    body = get(client, "/machines/pelletizer-1/series", **{"from": (START + SLOT * 3).isoformat()})
+    assert len(body["points"]) == 1
+    day = body["daily"][0]
+    assert (day["day"], day["kwh"]) == ("2018-03-28", 60.0)
+    assert day["completeness"] == pytest.approx(0.1)
+
+
+def test_status_priority(client, session, run, batch, machines):
+    send(client, batch, run)
+    machine_id = machines["pelletizer-1"].id
+
+    def status():
+        return get(client, "/summary")["machines"][0]["status"]
+
+    assert status() == "normal"
+    for kind in ("high_usage", "off_hours", "offline"):
+        session.add(Alert(run_id=run, machine_id=machine_id, kind=kind, opened_at=START))
+        session.commit()
+        assert status() == kind
+
+
+def test_machine_below_threshold_is_off(client, run, batch):
+    send(client, batch, run, watts=0.0)
+    assert {m["status"] for m in get(client, "/summary")["machines"]} == {"off"}
+
+
+def test_all_sensors_alert_marks_every_machine_offline(client, session, run, batch):
+    send(client, batch, run)
+    session.add(Alert(run_id=run, machine_id=None, kind="offline", opened_at=START))
+    session.commit()
+    body = get(client, "/summary")
+    assert {m["status"] for m in body["machines"]} == {"offline"}
+    assert body["open_alerts"] == 1
+
+
+def test_tomorrow_uses_the_factory_forecast(client, session, run, batch, machines):
+    send(client, batch, run)
+    day = datetime(2018, 3, 29).date()
+    rows = [(None, 900.0, 800.0, 1000.0), (machines["pelletizer-1"].id, 300.0, None, None)]
+    for machine_id, kwh, low, high in rows:
+        session.add(
+            Forecast(
+                machine_id=machine_id,
+                day=day,
+                model_version="weekday-hour-mean-1",
+                kwh=kwh,
+                low=low,
+                high=high,
+            )
+        )
+    session.commit()
+    assert get(client, "/summary")["tomorrow"] == {"kwh": 900.0, "low": 800.0, "high": 1000.0}
+    body = get(client, "/forecasts")
+    assert body["day"] == "2018-03-29"
+    assert {i["machine"]: i["kwh"] for i in body["items"]} == {None: 900.0, "pelletizer-1": 300.0}
+
+
+@pytest.mark.parametrize(
+    "start,end",
+    [
+        ("2018-02-01T00:00:00Z", "2018-03-04T00:15:00Z"),
+        ("2018-03-02T00:00:00Z", "2018-03-01T00:00:00Z"),
+        ("2018-03-01T00:00:00", "2018-03-02T00:00:00"),
+        ("0001-01-01T00:00:00Z", None),
+    ],
+)
+def test_range_over_31_days_or_reversed_is_422(client, run, start, end):
+    params = {"from": start} | ({"to": end} if end else {})
+    assert client.get("/machines/pelletizer-1/series", params=params).status_code == 422
+
+
+def test_unknown_machine_is_404(client, run):
+    assert client.get("/machines/nope/series").status_code == 404
+    assert client.get("/alerts", params={"machine": "nope"}).status_code == 404
+
+
+def add_alerts(session, run, machine_id, count, first=START, kind="high_usage"):
+    for i in range(count):
+        opened = first + SLOT * i
+        session.add(
+            Alert(
+                run_id=run,
+                machine_id=machine_id,
+                kind=kind,
+                opened_at=opened,
+                closed_at=opened + SLOT,
+                value_kw=24.0,
+                baseline_kw=20.0,
+            )
+        )
+    session.commit()
+
+
+def test_alert_pages_do_not_repeat_when_new_alert_arrives(client, session, run, machines):
+    machine_id = machines["pelletizer-1"].id
+    add_alerts(session, run, machine_id, 5)
+    first = get(client, "/alerts", limit=2)
+    add_alerts(session, run, machine_id, 1, first=START + SLOT * 10)
+    second = get(client, "/alerts", limit=2, cursor=first["next_cursor"])
+    third = get(client, "/alerts", limit=2, cursor=second["next_cursor"])
+    ids = [a["id"] for page in (first, second, third) for a in page["items"]]
+    assert len(ids) == len(set(ids)) == 5
+    assert third["next_cursor"] is None
+
+
+def test_alert_explains_itself_in_three_phase_power(client, session, run, machines):
+    add_alerts(session, run, machines["pelletizer-1"].id, 1)
+    alert = get(client, "/alerts")["items"][0]
+    assert (alert["kw"], alert["usual_kw"], alert["machine"]) == (72.0, 60.0, "pelletizer-1")
+    assert alert["reason"] == "72 kW for 30 minutes, 20% above the usual 60 kW."
+
+
+def test_alert_filters(client, session, run, machines):
+    add_alerts(session, run, machines["pelletizer-1"].id, 1)
+    add_alerts(session, run, machines["pelletizer-2"].id, 1, kind="off_hours")
+    add_alerts(session, run, None, 1, kind="offline")
+    by_machine = get(client, "/alerts", machine="pelletizer-1")["items"]
+    assert [a["machine"] for a in by_machine] == [None, "pelletizer-1"]
+    assert [a["kind"] for a in get(client, "/alerts", kind="off_hours")["items"]] == ["off_hours"]
+
+
+@pytest.mark.parametrize("params", [{"limit": 101}, {"limit": 0}, {"cursor": "x"}, {"kind": "x"}])
+def test_bad_alert_parameters_are_422(client, run, params):
+    assert client.get("/alerts", params=params).status_code == 422
+
+
+def test_only_configured_origin_allowed(client):
+    allowed = client.get("/health", headers={"Origin": "https://kawatt.test"})
+    assert allowed.headers["access-control-allow-origin"] == "https://kawatt.test"
+    other = client.get("/health", headers={"Origin": "https://other.test"})
+    assert "access-control-allow-origin" not in other.headers
+
+
+def test_health(client, run, batch):
+    send(client, batch, run)
+    body = get(client, "/health")
+    assert (body["api"], body["database"]) == ("ok", "ok")
+    assert body["last_ingest_at"] is not None
+
+
+def test_health_503_without_database(settings):
+    app = create_app(settings)
+    broken = make_engine("postgresql://nobody@127.0.0.1:1/none")
+
+    def broken_session():
+        with Session(broken) as s:
+            yield s
+
+    app.dependency_overrides[get_session] = broken_session
+    with TestClient(app) as c:
+        r = c.get("/health")
+    assert r.status_code == 503
+    assert r.json() == {"api": "ok", "database": "down", "last_ingest_at": None}
+
+
+def test_summary_query_count_does_not_grow_with_data(client, session, run, batch):
+    queries = []
+    connection = session.connection()
+
+    @event.listens_for(connection, "before_cursor_execute")
+    def count(*args):
+        queries.append(args[2])
+
+    send(client, batch, run)
+    queries.clear()
+    get(client, "/summary")
+    small = len(queries)
+    send(client, batch, run, slots=8, start=START + SLOT)
+    queries.clear()
+    get(client, "/summary")
+    assert len(queries) == small <= 8
