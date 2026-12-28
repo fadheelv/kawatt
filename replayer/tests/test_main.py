@@ -4,8 +4,16 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from replayer.main import Batch, RejectedError, RunReplaced, batches, load_readings, replay
-from replayer.scenarios import Reading
+from replayer.main import (
+    SHOWN_FROM,
+    Batch,
+    RejectedError,
+    RunReplaced,
+    batches,
+    load_readings,
+    replay,
+)
+from replayer.scenarios import Reading, apply_scenarios
 
 T0 = datetime(2018, 3, 28, 12, tzinfo=UTC)
 STEP = timedelta(minutes=15)
@@ -98,3 +106,17 @@ def test_recorded_data_is_in_time_order_with_six_machines():
     times = [r.ts for r in rows]
     assert times == sorted(times)
     assert len({r.machine for r in rows}) == 6
+
+
+def test_catches_up_to_the_first_alert_without_waiting():
+    api = Api()
+    shown = SHOWN_FROM
+    api.replay([Batch(shown - STEP, []), Batch(shown, []), Batch(shown + STEP, [])])
+    assert len(api.bodies) == 3
+    assert api.waits == [5, 5]
+
+
+def test_first_view_comes_after_the_first_simulated_alert_opened():
+    simulated = [r.ts for r in apply_scenarios(load_readings()) if r.scenario]
+    # Two slots of 15 minutes open the alert.
+    assert min(simulated) + STEP * 2 <= SHOWN_FROM < max(simulated)

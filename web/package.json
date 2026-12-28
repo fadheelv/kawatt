@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
+    "record-snapshot": "node scripts/record-snapshot.mjs",
     "sync-reports": "cp ../analysis/reports/*.json src/reports/"
   },
   "dependencies": {

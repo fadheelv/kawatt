@@ -1,4 +1,7 @@
-"""Send recorded readings to the API, 15 factory minutes every 5 seconds, in a loop."""
+"""Send recorded readings to the API, 15 factory minutes every 5 seconds, in a loop.
+
+Each loop first catches up to SHOWN_FROM without pausing, so visitors arrive at an open alert.
+"""
 
 import csv
 import gzip
@@ -18,6 +21,7 @@ DATA = Path(__file__).resolve().parent.parent / "data" / "demo_minutes.csv.gz"
 # The recording for 26 March begins at 09:11 and the last one ends on 3 April at 18:48.
 START = datetime(2018, 3, 26, 9, tzinfo=FACTORY_TZ)
 END = datetime(2018, 4, 3, 19, tzinfo=FACTORY_TZ)
+SHOWN_FROM = datetime(2018, 3, 27, 14, tzinfo=FACTORY_TZ)
 STEP = timedelta(minutes=15)
 PAUSE_SECONDS = 5
 MAX_RETRY_SECONDS = 60
@@ -94,7 +98,8 @@ def replay(
         readings = [{**asdict(r), "ts": r.ts.isoformat()} for r in batch.readings]
         body = {"run_id": run_id, "clock": batch.clock.isoformat(), "readings": readings}
         _post(client, "/ingest", body, sleep)
-        sleep(PAUSE_SECONDS)
+        if batch.clock >= SHOWN_FROM:
+            sleep(PAUSE_SECONDS)
     log.info("run %s finished", run_id)
 
 

@@ -16,7 +16,7 @@ You need Docker. Ports 5174, 8000 and 5433 must be free.
 docker compose up --build
 ```
 
-Open http://localhost:5174. The first readings arrive within seconds. Fifteen factory minutes pass every five seconds, and a full replay takes a little over an hour.
+Open http://localhost:5174. The first readings arrive within seconds. The replay catches up to the first alert, then fifteen factory minutes pass every five seconds. A full replay takes about an hour.
 
 ## How it works
 
@@ -70,6 +70,10 @@ The average is used because it is easy to explain and has the lowest hourly erro
 - The dataset has no fault labels, so an alert means unusual power, not a broken machine.
 - I explored the alert rule on the whole dataset before choosing it, and the tested periods overlap. The results above are therefore not a fully independent test.
 - The forecast doesn't know about holidays. It was far too high on Good Friday, 30 March.
+
+## Hosting
+
+The demo is built to run on free plans, where the API sleeps when nobody visits. Meanwhile the web app shows a labelled snapshot and switches to live data when the API is back. See [docs/deployment.md](docs/deployment.md).
 
 ## Development
 

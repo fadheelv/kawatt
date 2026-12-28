@@ -1,6 +1,8 @@
 import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
+import { PageBoundary } from './components/PageBoundary'
+import { SourceProvider } from './components/SourceProvider'
 import { About } from './pages/About'
 import { Alerts } from './pages/Alerts'
 import { NotFound } from './pages/NotFound'
@@ -11,21 +13,25 @@ const Machine = lazy(() => import('./pages/Machine').then((m) => ({ default: m.M
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<Overview />} />
-        <Route
-          path="machines/:slug"
-          element={
-            <Suspense fallback={<p>Loading…</p>}>
-              <Machine />
-            </Suspense>
-          }
-        />
-        <Route path="alerts" element={<Alerts />} />
-        <Route path="about" element={<About />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <SourceProvider>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<Overview />} />
+          <Route
+            path="machines/:slug"
+            element={
+              <PageBoundary>
+                <Suspense fallback={<p>Loading…</p>}>
+                  <Machine />
+                </Suspense>
+              </PageBoundary>
+            }
+          />
+          <Route path="alerts" element={<Alerts />} />
+          <Route path="about" element={<About />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </SourceProvider>
   )
 }

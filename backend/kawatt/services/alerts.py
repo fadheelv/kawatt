@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from kawatt.domain.energy import SLOT
@@ -12,7 +12,8 @@ from kawatt.domain.rules import (
     EXCLUDE_FOR,
     OFFLINE_AFTER,
     WINDOW_SLOTS,
-    baseline,
+    Baseline,
+    baseline_from,
     is_high,
     is_running,
 )
@@ -78,6 +79,36 @@ def evaluate_slot(session: Session, run: ReplayRun, slot: datetime) -> None:
     session.flush()
 
 
+def usual_power(
+    session: Session, runs: list[int], machine: Machine, before: datetime
+) -> Baseline | None:
+    """Calculated in the database, so that 480 values don't travel for every slot."""
+    window = (
+        select(EnergySlot.avg_kw_phase.label("kw"))
+        .where(
+            EnergySlot.run_id.in_(runs),
+            EnergySlot.machine_id == machine.id,
+            EnergySlot.ts < before,
+            EnergySlot.avg_kw_phase > machine.on_threshold_kw,
+            EnergySlot.excluded.is_(False),
+        )
+        .order_by(EnergySlot.ts.desc())
+        .limit(WINDOW_SLOTS)
+        .cte("recent")
+    )
+    middle = select(
+        func.count().label("slots"),
+        func.percentile_cont(0.5).within_group(window.c.kw).label("kw"),
+    ).cte("middle")
+    deviation = func.percentile_cont(0.5).within_group(func.abs(window.c.kw - middle.c.kw))
+    row = session.execute(
+        select(middle.c.slots, middle.c.kw, deviation)
+        .join_from(window, middle, true())
+        .group_by(middle.c.slots, middle.c.kw)
+    ).one_or_none()
+    return baseline_from(*row) if row else None
+
+
 def _high_usage(
     ctx: _Context,
     machine: Machine,
@@ -85,20 +116,7 @@ def _high_usage(
     previous: EnergySlot | None,
     pool_runs: list[int],
 ) -> None:
-    usual = baseline(
-        ctx.session.scalars(
-            select(EnergySlot.avg_kw_phase)
-            .where(
-                EnergySlot.run_id.in_(pool_runs),
-                EnergySlot.machine_id == machine.id,
-                EnergySlot.ts < ctx.slot,
-                EnergySlot.avg_kw_phase > machine.on_threshold_kw,
-                EnergySlot.excluded.is_(False),
-            )
-            .order_by(EnergySlot.ts.desc())
-            .limit(WINDOW_SLOTS)
-        ).all()
-    )
+    usual = usual_power(ctx.session, pool_runs, machine, ctx.slot)
     row.baseline_kw = usual.median if usual else None
     if not machine.high_usage_enabled:
         return

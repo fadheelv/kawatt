@@ -19,11 +19,15 @@
 
 **Work happens inside the request, without a queue.** Six machines send one batch every five seconds and a batch takes milliseconds. A queue would add a second place for data to get lost. It becomes worthwhile when batches arrive faster than one worker can handle them.
 
-**A new run deletes the previous one.** The demo restarts about every 70 minutes. This keeps the database small, and a replayer that was replaced gets `409` instead of mixing its data into the new run. History from before the demo is a separate run that stays.
+**A new run deletes the previous one.** The demo restarts about every hour. This keeps the database small, and a replayer that was replaced gets `409` instead of mixing its data into the new run. History from before the demo is a separate run that stays.
 
 **The web app polls.** Data changes every five seconds, so a WebSocket would add connection handling without a visible benefit. Polling stops in hidden tabs.
 
 **The usual power is a median.** It comes from the last 480 slots in which the machine ran. The limit is the higher of 15% above the median and three times the normal variation. High slots don't count toward the median until an alert has lasted three days, when the new level is probably permanent.
+
+**Medians and hourly sums are calculated in the database.** Sending the 480 values behind every median to the API used most of the database traffic, which free hosting limits. Tests compare the results with the Python rules that the analysis uses.
+
+**The web app never mixes live data and the snapshot.** One switch decides the source for every request, so a page can't show two moments at once.
 
 **One factor turns one phase into three.** Stored values stay as measured. `total_kw` in `domain/energy.py` is the only place that multiplies.
 
@@ -36,5 +40,6 @@
 | Missing or wrong API key | `401` |
 | The run was replaced | `409`, the replayer starts a new run |
 | API unreachable or failing | The replayer sends the same batch again after 1, 2, 4… up to 60 seconds |
+| API asleep or down | The web app shows a labelled snapshot, and goes live when the replay runs |
 | Replayer stopped | The web app shows the time of the last data |
 | Database down | `/health` answers `503` |

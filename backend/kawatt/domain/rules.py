@@ -23,10 +23,16 @@ class Baseline:
 def baseline(previous_running_kw: Sequence[float]) -> Baseline | None:
     """Usual power and upper limit, or None while there is too little history."""
     window = previous_running_kw[-WINDOW_SLOTS:]
-    if len(window) < MIN_SLOTS:
+    if not window:
         return None
     usual = median(window)
-    deviation = median(abs(kw - usual) for kw in window)
+    return baseline_from(len(window), usual, median(abs(kw - usual) for kw in window))
+
+
+def baseline_from(slots: int, usual: float, deviation: float) -> Baseline | None:
+    """The same from a median and median deviation that were calculated elsewhere."""
+    if slots < MIN_SLOTS:
+        return None
     upper = max(usual * RATIO, usual + MAD_FACTOR * MAD_TO_SIGMA * deviation)
     return Baseline(usual, upper)
 

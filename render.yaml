@@ -1,0 +1,17 @@
+# Free hosting for the API and the replayer. See docs/deployment.md.
+services:
+  - type: web
+    name: kawatt-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: INGEST_API_KEY
+        generateValue: true

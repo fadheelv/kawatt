@@ -1,4 +1,5 @@
 import { QueryClient, keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useSource } from './source'
 
 const BASE_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const POLL_MS = 5000
@@ -107,18 +108,46 @@ export function createQueryClient(): QueryClient {
   })
 }
 
-async function get<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
-  const url = new URL(path, BASE_URL)
-  for (const [name, value] of Object.entries(params)) {
-    if (value) url.searchParams.set(name, value)
-  }
+async function getJson<T>(url: URL): Promise<T> {
   const response = await fetch(url.toString(), { signal: AbortSignal.timeout(15_000) })
   if (!response.ok) throw new ApiError(response.status)
   return response.json() as Promise<T>
 }
 
+/** One saved moment of the API, served with the web app. */
+function getSaved<T>(name: string): Promise<T> {
+  return getJson(new URL(`/snapshot/${name}.json`, window.location.origin))
+}
+
+function getLive<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
+  const url = new URL(path, BASE_URL)
+  for (const [name, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(name, value)
+  }
+  return getJson(url)
+}
+
+const SAVED = { refetchInterval: false, staleTime: Infinity } as const
+
+/** Asks the server even while the snapshot is shown, to notice when it is back. */
+export function useLiveSummary() {
+  return useQuery({
+    queryKey: ['live', 'summary'],
+    queryFn: () => getLive<Summary>('/summary'),
+    refetchInterval: POLL_MS,
+  })
+}
+
 export function useSummary() {
-  return useQuery({ queryKey: ['summary'], queryFn: () => get<Summary>('/summary') })
+  const saved = useSource() === 'snapshot'
+  const live = useLiveSummary()
+  const snapshot = useQuery({
+    queryKey: ['snapshot', 'summary'],
+    queryFn: () => getSaved<Summary>('summary'),
+    enabled: saved,
+    ...SAVED,
+  })
+  return saved ? snapshot : live
 }
 
 export interface Range {
@@ -129,34 +158,59 @@ export interface Range {
 
 /** Without a start the server picks its default range of 48 hours. */
 export function useSeries(slug: string, range: Range) {
+  const source = useSource()
   return useQuery({
-    queryKey: ['series', slug, range.key, Boolean(range.from)],
+    queryKey: [source, 'series', slug, range.key, Boolean(range.from)],
     queryFn: () =>
-      get<Series>(`/machines/${encodeURIComponent(slug)}/series`, {
-        from: range.from,
-        to: range.to,
-      }),
+      source === 'snapshot'
+        ? getSaved<Series>(`series-${encodeURIComponent(slug)}-${range.key}`)
+        : getLive<Series>(`/machines/${encodeURIComponent(slug)}/series`, {
+            from: range.from,
+            to: range.to,
+          }),
+    ...(source === 'snapshot' && SAVED),
     // Keep the chart while another range loads, but never show another machine's data.
     placeholderData: (previous, query) =>
-      query?.queryKey[1] === slug ? keepPreviousData(previous) : undefined,
+      query?.queryKey[0] === source && query.queryKey[2] === slug
+        ? keepPreviousData(previous)
+        : undefined,
   })
 }
 
+/** Filters the way the server does: an alert for all sensors concerns every machine. */
+async function getSavedAlerts({ machine, kind }: AlertFilters, limit: number): Promise<AlertPage> {
+  const { items } = await getSaved<AlertPage>('alerts')
+  const matching = items.filter(
+    (a) => (!machine || a.machine === null || a.machine === machine) && (!kind || a.kind === kind),
+  )
+  return { items: matching.slice(0, limit), next_cursor: null }
+}
+
 export function useAlerts(filters: AlertFilters, limit = 25) {
+  const source = useSource()
   return useInfiniteQuery({
-    queryKey: ['alerts', filters.machine ?? '', filters.kind ?? '', limit],
+    queryKey: [source, 'alerts', filters.machine ?? '', filters.kind ?? '', limit],
     queryFn: ({ pageParam }) =>
-      get<AlertPage>('/alerts', {
-        machine: filters.machine,
-        kind: filters.kind,
-        cursor: pageParam,
-        limit: String(limit),
-      }),
+      source === 'snapshot'
+        ? getSavedAlerts(filters, limit)
+        : getLive<AlertPage>('/alerts', {
+            machine: filters.machine,
+            kind: filters.kind,
+            cursor: pageParam,
+            limit: String(limit),
+          }),
+    ...(source === 'snapshot' && SAVED),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.next_cursor ?? undefined,
   })
 }
 
 export function useForecasts() {
-  return useQuery({ queryKey: ['forecasts'], queryFn: () => get<Forecasts>('/forecasts') })
+  const source = useSource()
+  return useQuery({
+    queryKey: [source, 'forecasts'],
+    queryFn: () =>
+      source === 'snapshot' ? getSaved<Forecasts>('forecasts') : getLive<Forecasts>('/forecasts'),
+    ...(source === 'snapshot' && SAVED),
+  })
 }

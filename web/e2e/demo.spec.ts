@@ -45,3 +45,21 @@ test('a visitor can follow a machine from the overview to its data', async ({ pa
 
   expect(problems).toEqual([])
 })
+
+test('a sleeping server shows a snapshot until the live demo is back', async ({ page }) => {
+  const api = /localhost:8000/
+  await page.route(api, (route) => route.abort())
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('This is a snapshot from Wed 28 Mar, 18:45')
+  await expect(page.getByRole('link', { name: /Exhaust Fan 2/ })).toContainText('Simulated')
+  await checkPage(page)
+  await page.getByRole('link', { name: /Exhaust Fan 2/ }).click()
+  await expect(page.locator('.power-line path')).toBeVisible()
+  await page.getByRole('button', { name: '7 days' }).click()
+  await expect(page.locator('.power-line path')).toBeVisible()
+  await checkPage(page)
+
+  await page.unroute(api)
+  await expect(page.getByRole('status')).toBeEmpty({ timeout: 15_000 })
+  await expect(page.locator('.power-line path')).toBeVisible()
+})
