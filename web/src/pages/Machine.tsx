@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AlertList } from '../components/AlertList'
 import { PowerChart } from '../components/PowerChart'
-import { PowerGauge } from '../components/PowerGauge'
 import { SimulatedLabel } from '../components/SimulatedLabel'
 import { StateNotice } from '../components/StateNotice'
 import { StatusBadge } from '../components/StatusBadge'
@@ -61,11 +60,10 @@ export function Machine() {
   const waiting = summary.data?.state === 'waiting'
   const recent = alerts.data?.pages[0]?.items ?? []
   const color = machineColor(slug)
-  const limit = series.data?.points.findLast((p) => p.upper_kw !== null)?.upper_kw ?? null
   return (
     <>
       <StateNotice summary={summary.data} failed={series.isError || summary.isError} />
-      <nav aria-label="Machines" className="mb-4 flex gap-x-5 gap-y-1 overflow-x-auto text-sm">
+      <nav aria-label="Machines" className="mb-6 flex gap-x-5 overflow-x-auto text-sm">
         <Link to="/" className="py-1 whitespace-nowrap underline underline-offset-4">
           All machines
         </Link>
@@ -82,14 +80,14 @@ export function Machine() {
           ))}
       </nav>
 
-      <div className="inside overflow-hidden rounded-lg">
-        <div className="grid gap-x-12 gap-y-6 p-5 sm:p-8 lg:grid-cols-[1fr_auto]">
+      <div>
+        <div className="flex flex-wrap justify-between gap-x-12 gap-y-5">
           <div>
-            <h1 className="text-3xl leading-tight font-extrabold sm:text-5xl">
+            <h1 className="text-3xl leading-tight font-semibold">
               {series.data?.name ?? now?.name ?? 'Machine'}
             </h1>
             {now && !waiting && (
-              <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <StatusBadge status={now.status} />
                 {now.scenario && <SimulatedLabel />}
               </span>
@@ -97,12 +95,14 @@ export function Machine() {
           </div>
           <dl className="flex flex-wrap gap-x-12 gap-y-4">
             <div>
-              <dt className="text-sm text-ink-soft">Power now</dt>
-              <dd className="wider text-3xl font-extrabold">{formatKw(now?.kw ?? null)}</dd>
+              <dt className="font-semibold">Power now</dt>
+              <dd className="text-3xl leading-tight font-semibold">{formatKw(now?.kw ?? null)}</dd>
             </div>
             <div>
-              <dt className="text-sm text-ink-soft">Expected tomorrow</dt>
-              <dd className="wider text-3xl font-extrabold">{formatKwh(forecast?.kwh ?? null)}</dd>
+              <dt className="font-semibold">Expected tomorrow</dt>
+              <dd className="text-3xl leading-tight font-semibold">
+                {formatKwh(forecast?.kwh ?? null)}
+              </dd>
               {forecast && forecast.low !== null && forecast.high !== null && (
                 <dd className="text-sm text-ink-soft">
                   {`Likely ${formatNumber(forecast.low)} to ${formatNumber(forecast.high)}`}
@@ -111,38 +111,19 @@ export function Machine() {
             </div>
           </dl>
         </div>
-        {now && now.kw !== null && now.usual_kw !== null && !waiting && (
-          <PowerGauge
-            kw={now.kw}
-            usual={now.usual_kw}
-            limit={limit}
-            color={
-              now.status === 'high_usage'
-                ? 'var(--color-high)'
-                : now.status === 'off_hours'
-                  ? 'var(--color-closed)'
-                  : color
-            }
-          />
-        )}
-
-        <section aria-labelledby="power" className="p-5 sm:p-8">
+        <section aria-labelledby="power" className="mt-10">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="power" className="text-lg font-bold">
+            <h2 id="power" className="text-lg font-semibold">
               Power in kW, factory time
             </h2>
-            <div
-              role="group"
-              aria-label="Period"
-              className="flex overflow-hidden rounded border border-cabinet-dark"
-            >
+            <div role="group" aria-label="Period" className="flex border border-line-dark">
               {RANGES.map((range) => (
                 <button
                   key={range.key}
                   type="button"
                   aria-pressed={period.key === range.key}
                   onClick={() => setPeriod(range)}
-                  className="cursor-pointer px-3 py-1.5 text-sm font-medium hover:bg-raised focus-visible:-outline-offset-2 aria-pressed:bg-ink aria-pressed:text-panel"
+                  className="cursor-pointer px-3 py-1 text-sm hover:bg-shade focus-visible:-outline-offset-2 aria-pressed:bg-ink aria-pressed:text-paper"
                 >
                   {range.label}
                 </button>
@@ -168,9 +149,9 @@ export function Machine() {
         </section>
       </div>
 
-      <div className="mt-4 grid gap-x-12 gap-y-10 rounded-lg bg-panel p-5 sm:p-8 lg:grid-cols-2">
+      <div className="mt-12 grid gap-x-16 gap-y-12 lg:grid-cols-2">
         <section aria-labelledby="recent">
-          <h2 id="recent" className="text-lg font-bold">
+          <h2 id="recent" className="text-lg font-semibold">
             Recent alerts
           </h2>
           {recent.length > 0 ? (
@@ -197,7 +178,7 @@ function EnergyByDay({ days, color }: { days: DayTotal[]; color: string }) {
   const largest = Math.max(1, ...days.map((d) => d.kwh ?? 0))
   return (
     <section aria-labelledby="days">
-      <h2 id="days" className="text-lg font-bold">
+      <h2 id="days" className="text-lg font-semibold">
         Energy by day
       </h2>
       <table className="mt-3 w-full text-left">
@@ -219,18 +200,18 @@ function EnergyByDay({ days, color }: { days: DayTotal[]; color: string }) {
         </thead>
         <tbody>
           {[...days].reverse().map((d) => (
-            <tr key={d.day} className="border-t border-cabinet">
+            <tr key={d.day} className="border-t border-line">
               <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">
                 {formatDay(d.day)}
                 {d.scenario && (
-                  <span className="block text-sm font-semibold whitespace-normal text-closed">
+                  <span className="block text-sm font-normal whitespace-normal text-ink-soft">
                     Includes simulated energy
                   </span>
                 )}
               </th>
               <td className="hidden pr-4 sm:table-cell" aria-hidden="true">
                 <div
-                  className="h-3 rounded-r-sm"
+                  className="h-2.5"
                   style={{ width: `${((d.kwh ?? 0) / largest) * 100}%`, background: color }}
                 />
               </td>

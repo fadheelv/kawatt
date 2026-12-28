@@ -23,12 +23,6 @@ export function StateNotice({ summary, failed }: { summary?: Summary; failed: bo
       : `The live demo is starting, which takes about a minute. This is a snapshot from ${time}.`
   else if (summary?.state === 'stopped' && time) text = `Demo paused. Last data: ${time}`
   return (
-    <div role="status">
-      {text && (
-        <p className="mb-4 rounded-lg border-2 border-ink bg-panel px-5 py-3 font-semibold sm:px-8">
-          {text}
-        </p>
-      )}
-    </div>
+    <div role="status">{text && <p className="mb-8 border border-ink px-4 py-2.5">{text}</p>}</div>
   )
 }

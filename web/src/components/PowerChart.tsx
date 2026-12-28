@@ -15,8 +15,8 @@ import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
 
 const SLOT_MS = 15 * 60 * 1000
 const COLORS = {
-  usual: 'var(--color-silent)',
-  limit: 'var(--color-high)',
+  usual: 'var(--color-ink-soft)',
+  limit: 'var(--color-alert)',
 }
 
 interface Row extends Omit<Point, 'ts'> {
@@ -78,7 +78,7 @@ export function PowerChart({
         {hasLimit && <Key color={COLORS.limit} width={2} dashed label="Alert limit" />}
         {periods.length > 0 && (
           <span className="inline-flex items-center gap-2">
-            <span className="h-3.5 w-5 bg-closed/30" aria-hidden="true" />
+            <span className="h-3.5 w-5 bg-line-dark/30" aria-hidden="true" />
             <span>Simulated scenario</span>
           </span>
         )}
@@ -90,14 +90,14 @@ export function PowerChart({
       >
         <ResponsiveContainer initialDimension={{ width: 800, height: 320 }}>
           <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid syncWithTicks vertical={false} stroke="var(--color-cabinet)" />
+            <CartesianGrid syncWithTicks vertical={false} stroke="var(--color-line)" />
             {periods.map(([from, to]) => (
               <ReferenceArea
                 key={from}
                 x1={from}
                 x2={to}
-                fill="var(--color-closed)"
-                fillOpacity={0.3}
+                fill="var(--color-line-dark)"
+                fillOpacity={0.18}
                 ifOverflow="hidden"
               />
             ))}
@@ -108,14 +108,14 @@ export function PowerChart({
               domain={['dataMin', 'dataMax']}
               ticks={ticksFor(rows, ticks)}
               tickFormatter={tickLabel}
-              tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
-              stroke="var(--color-cabinet-dark)"
+              tick={{ fontSize: 14, fill: 'var(--color-ink-soft)' }}
+              stroke="var(--color-line-dark)"
             />
             <YAxis
               width={40}
               domain={[0, largest * 1.02]}
               ticks={gridLines(largest)}
-              tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
+              tick={{ fontSize: 14, fill: 'var(--color-ink-soft)' }}
               axisLine={false}
               tickLine={false}
             />
@@ -129,7 +129,7 @@ export function PowerChart({
             <Area
               dataKey="kw"
               fill={color}
-              fillOpacity={0.28}
+              fillOpacity={0.12}
               stroke="none"
               activeDot={false}
               isAnimationActive={false}
@@ -137,7 +137,7 @@ export function PowerChart({
             <Line
               dataKey="usual_kw"
               stroke={COLORS.usual}
-              strokeWidth={2}
+              strokeWidth={1.5}
               dot={false}
               isAnimationActive={false}
             />
@@ -153,7 +153,7 @@ export function PowerChart({
               className="power-line"
               dataKey="kw"
               stroke={color}
-              strokeWidth={2.5}
+              strokeWidth={2}
               dot={false}
               isAnimationActive={false}
             />
@@ -182,12 +182,12 @@ function Key(props: { color: string; width: number; dashed?: boolean; label: str
 
 function Readout({ row }: { row: Row }) {
   return (
-    <div className="rounded border border-cabinet-dark bg-raised px-3 py-2 text-sm">
+    <div className="border border-line-dark bg-shade px-3 py-2 text-sm">
       <p className="text-ink-soft">{formatFactoryTime(new Date(row.t).toISOString())}</p>
-      <p className="font-bold">{row.kw === null ? 'No reading' : formatKw(row.kw)}</p>
+      <p className="font-semibold">{row.kw === null ? 'No reading' : formatKw(row.kw)}</p>
       {row.usual_kw !== null && <p>Usual {formatKw(row.usual_kw)}</p>}
       {row.upper_kw !== null && <p>Alert limit {formatKw(row.upper_kw)}</p>}
-      {row.scenario && <p className="font-semibold text-closed">Simulated</p>}
+      {row.scenario && <p className="text-ink-soft">Simulated</p>}
     </div>
   )
 }

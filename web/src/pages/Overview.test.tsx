@@ -213,11 +213,10 @@ test('a closed alert is not announced', async () => {
 test('shows which machine used the energy of today', async () => {
   serve({ '/summary': summary(), '/factory/day': factoryDay() })
   open('/')
-  const list = await screen.findByRole('list', { name: 'Energy used today by machine' })
-  const first = within(list).getAllByRole('listitem')[0]!
-  expect(first).toHaveTextContent('Pelletizer 1')
+  await screen.findByRole('slider')
+  const first = screen.getByRole('link', { name: /Pelletizer 1/ })
   expect(first).toHaveTextContent('2,000 kWh')
-  expect(first).toHaveTextContent('55%')
+  expect(first).toHaveTextContent('55% of today')
 })
 
 test('compares today with what was expected by now', async () => {

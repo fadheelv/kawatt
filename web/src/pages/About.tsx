@@ -27,9 +27,9 @@ export function About() {
   const coverage = slugs.map((slug) => quality[slug].coverage_of_seconds)
   const average = Math.round((coverage.reduce((a, b) => a + b, 0) / coverage.length) * 100)
   return (
-    <article className="rounded-lg bg-panel p-5 leading-relaxed sm:p-8">
-      <h1 className="text-4xl leading-tight font-extrabold sm:text-5xl">About the data</h1>
-      <p className="mt-5 max-w-prose text-lg">
+    <article className="leading-relaxed">
+      <h1 className="text-3xl leading-tight font-semibold">About the data</h1>
+      <p className="mt-4 max-w-prose">
         Kawatt shows how much energy each machine in a factory uses, and points out when something
         is unusual. This demo replays real measurements from an animal feed factory in Brazil,
         recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
@@ -132,8 +132,8 @@ export function About() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-10 grid gap-x-12 gap-y-3 border-t border-cabinet pt-8 lg:grid-cols-[14rem_1fr]">
-      <h2 className="text-xl leading-snug font-bold">{title}</h2>
+    <section className="mt-10 grid gap-x-12 gap-y-3 border-t border-line pt-8 lg:grid-cols-[14rem_1fr]">
+      <h2 className="text-lg leading-snug font-semibold">{title}</h2>
       <div className="min-w-0">{children}</div>
     </section>
   )
@@ -172,7 +172,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
 
 function Row({ name, children }: { name: string; children: string[] }) {
   return (
-    <tr className="border-t border-cabinet">
+    <tr className="border-t border-line">
       <th scope="row" className="py-2 pr-4 font-medium">
         {name}
       </th>

@@ -9,10 +9,10 @@ const SPACE = 2
 const THINNEST = 2
 
 const COLORS: Record<string, string> = {
-  'pelletizer-1': 'var(--color-wire)',
-  'pelletizer-2': 'var(--color-wire-2)',
+  'pelletizer-1': 'var(--color-machine-1)',
+  'pelletizer-2': 'var(--color-machine-2)',
 }
-const OTHERS = 'var(--color-wire-3)'
+const OTHERS = 'var(--color-machine-3)'
 
 /** The same colour for a machine on every page. The four small machines share one. */
 export function machineColor(slug: string): string {

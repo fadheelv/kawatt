@@ -43,27 +43,27 @@ export function HowItWorks() {
   return (
     <article>
       <StateNotice summary={summary.data} failed={summary.isError} />
-      <header className="inside rounded-lg p-5 sm:p-8">
-        <h1 className="text-4xl leading-tight font-extrabold sm:text-5xl">How it works</h1>
-        <p className="mt-4 max-w-prose text-lg">
+      <header>
+        <h1 className="text-3xl leading-tight font-semibold">How it works</h1>
+        <p className="mt-2 max-w-prose leading-relaxed">
           From a sensor on a machine to an alert on this page. The counts, the alert and the
           forecast below come from the replay.
         </p>
         {stats?.replay_from && (
           <>
-            <dl className="mt-8 flex flex-wrap gap-x-14 gap-y-5">
+            <dl className="mt-6 flex flex-wrap gap-x-14 gap-y-4">
               <Figure label="Readings stored" value={stats.readings} />
               <Figure label="15-minute slots calculated" value={stats.slots} />
               <Figure label="Alerts raised" value={stats.alerts} />
             </dl>
-            <p className="mt-4 text-sm text-ink-soft">
+            <p className="mt-2 text-sm text-ink-soft">
               {`Since the replay began at ${formatFactoryTime(stats.replay_from)}, factory time`}
             </p>
           </>
         )}
       </header>
 
-      <div className="mt-4 rounded-lg bg-panel p-5 leading-relaxed sm:p-8">
+      <div className="mt-12 leading-relaxed">
         <ol>
           <Step
             title="Sensors send readings"
@@ -112,7 +112,6 @@ export function HowItWorks() {
           <Step
             title="This page asks for changes"
             exhibit={summary.data && <Answer summary={summary.data} />}
-            last
           >
             <p>
               Every five seconds, and not while the tab is hidden. If the server is asleep, you see
@@ -120,16 +119,16 @@ export function HowItWorks() {
             </p>
           </Step>
         </ol>
-        <p className="mt-2 max-w-prose sm:ml-12">
+        <p className="max-w-prose">
           Storing a batch, calculating its energy, checking the rules and making the forecast happen
           in one database transaction. Either all of it is saved, or none.
         </p>
       </div>
 
-      <div className="mt-4 grid gap-x-12 gap-y-10 rounded-lg bg-panel p-5 leading-relaxed sm:p-8 lg:grid-cols-[3fr_2fr]">
+      <div className="mt-12 grid gap-x-16 gap-y-10 leading-relaxed lg:grid-cols-2">
         <section>
-          <h2 className="text-xl font-bold">When something goes wrong</h2>
-          <dl className="mt-4 divide-y divide-cabinet">
+          <h2 className="text-lg font-semibold">When something goes wrong</h2>
+          <dl className="mt-4 divide-y divide-line">
             <Case title="A batch arrives twice">
               Sending a batch twice changes nothing. A test sends the whole replay twice and
               compares the energy with the recording.
@@ -147,8 +146,8 @@ export function HowItWorks() {
           </dl>
         </section>
         <section>
-          <h2 className="text-xl font-bold">Built with</h2>
-          <dl className="mt-4 divide-y divide-cabinet">
+          <h2 className="text-lg font-semibold">Built with</h2>
+          <dl className="mt-4 divide-y divide-line">
             <Case title="Server">Python, FastAPI, SQLAlchemy and PostgreSQL</Case>
             <Case title="Web app">React, TypeScript, Tailwind CSS and TanStack Query</Case>
             <Case title="Analysis">pandas and scikit-learn</Case>
@@ -158,7 +157,7 @@ export function HowItWorks() {
           </dl>
           <a
             href={SOURCE_CODE}
-            className="mt-6 inline-block rounded bg-ink px-4 py-2 font-semibold text-panel hover:bg-ink-soft"
+            className="mt-4 inline-block font-semibold underline underline-offset-4"
           >
             Read the source code
           </a>
@@ -171,29 +170,18 @@ export function HowItWorks() {
 function Figure({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <dt className="text-sm text-ink-soft">{label}</dt>
-      <dd className="wider text-4xl font-extrabold">{count(value)}</dd>
+      <dt className="font-semibold">{label}</dt>
+      <dd className="text-3xl leading-tight font-semibold">{count(value)}</dd>
     </div>
   )
 }
 
-/** One wire runs through all steps, because every reading takes this path. */
-function Step(props: { title: string; exhibit?: ReactNode; last?: boolean; children: ReactNode }) {
-  const { title, exhibit, last, children } = props
+function Step(props: { title: string; exhibit?: ReactNode; children: ReactNode }) {
+  const { title, exhibit, children } = props
   return (
-    <li className="relative grid gap-x-12 gap-y-4 pb-12 pl-9 sm:pl-12 lg:grid-cols-2">
-      {!last && (
-        <span
-          className="absolute top-3 bottom-[-0.75rem] left-[7px] w-1.5 bg-wire"
-          aria-hidden="true"
-        />
-      )}
-      <span
-        className="absolute top-1.5 left-0 size-5 rounded-full border-4 border-wire bg-panel"
-        aria-hidden="true"
-      />
+    <li className="grid gap-x-16 gap-y-3 border-t border-line py-7 lg:grid-cols-2">
       <div className="max-w-prose">
-        <h2 className="text-xl font-bold">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <div className="mt-1">{children}</div>
       </div>
       {exhibit && <div className="min-w-0">{exhibit}</div>}
@@ -203,7 +191,7 @@ function Step(props: { title: string; exhibit?: ReactNode; last?: boolean; child
 
 function Exhibit(props: { title: string; testId?: string; children: ReactNode }) {
   return (
-    <figure data-testid={props.testId} className="inside rounded-lg px-5 py-4">
+    <figure data-testid={props.testId} className="bg-shade px-4 py-3">
       <figcaption className="text-sm text-ink-soft">{props.title}</figcaption>
       {props.children}
     </figure>
@@ -232,11 +220,11 @@ function WorkedExample({ example, name }: { example: Example; name: string }) {
     <Exhibit testId="worked-example" title={`${name}, 15 minutes from ${time}`}>
       <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1">
         <dt>Average of the measured phase</dt>
-        <dd className="wide text-right text-lg font-bold">{formatKw(example.phaseKw)}</dd>
+        <dd className="text-right font-semibold">{formatKw(example.phaseKw)}</dd>
         <dt>Times three phases</dt>
-        <dd className="wide text-right text-lg font-bold">{formatKw(example.kw)}</dd>
+        <dd className="text-right font-semibold">{formatKw(example.kw)}</dd>
         <dt>Times a quarter of an hour</dt>
-        <dd className="wide text-right text-lg font-bold">{formatKwh(example.kwh)}</dd>
+        <dd className="text-right font-semibold">{formatKwh(example.kwh)}</dd>
       </dl>
     </Exhibit>
   )
@@ -267,13 +255,13 @@ function ExpectedHours({ day, hours }: { day: FactoryDay; hours: number[] }) {
   return (
     <Exhibit title={`${formatKwh(total)} expected on ${date}`}>
       <div
-        className="mt-3 flex h-20 items-end gap-0.5 border-b border-cabinet-dark"
+        className="mt-3 flex h-20 items-end gap-0.5 border-b border-line-dark"
         aria-hidden="true"
       >
         {hours.map((kw, hour) => (
           <span
             key={hour}
-            className="flex-1 rounded-t-xs bg-ink-soft"
+            className="flex-1 bg-ink-soft"
             style={{ height: `${(kw / largest) * 100}%` }}
           />
         ))}

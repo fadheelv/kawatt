@@ -13,7 +13,7 @@ import {
 import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
 import { useWidth } from '../lib/useWidth'
 
-const HEIGHT = 196
+const HEIGHT = 250
 const TOP = 22
 const BOTTOM = 26
 const LEFT = 36
@@ -89,16 +89,16 @@ export function DayChart(props: {
   }
 
   return (
-    <div ref={ref} className="plot relative rounded-sm">
+    <div ref={ref} className="plot relative">
       <svg width={width} height={HEIGHT} className="block w-full" aria-hidden="true">
         {gridLines(max).map((kw) => (
           <g key={kw}>
-            <path d={`M${LEFT} ${y(kw)}H${width}`} stroke="var(--color-cabinet)" />
+            <path d={`M${LEFT} ${y(kw)}H${width}`} stroke="var(--color-line)" />
             <text
               x={LEFT - 8}
               y={y(kw) + 4}
               textAnchor="end"
-              fontSize="12"
+              fontSize="14"
               fill="var(--color-ink-soft)"
             >
               {kw}
@@ -112,7 +112,7 @@ export function DayChart(props: {
             y={TOP - 12}
             width={x(slotTime(day, b)) - x(slotTime(day, a))}
             height="5"
-            fill="var(--color-closed)"
+            fill="var(--color-line-dark)"
           />
         ))}
         {groups.map((g, n) => (
@@ -125,13 +125,13 @@ export function DayChart(props: {
             <g key={t}>
               <path
                 d={`M${x(t)} ${newDay ? TOP - 6 : HEIGHT - BOTTOM}V${HEIGHT - BOTTOM + 5}`}
-                stroke="var(--color-cabinet-dark)"
+                stroke="var(--color-line-dark)"
               />
               <text
                 x={x(t)}
                 y={HEIGHT - 6}
                 textAnchor={x(t) > width - 30 ? 'end' : x(t) < LEFT + 10 ? 'start' : 'middle'}
-                fontSize="12"
+                fontSize="14"
                 fill={newDay ? 'var(--color-ink)' : 'var(--color-ink-soft)'}
               >
                 {newDay ? formatFactoryTime(iso(t)).split(',')[0] : hour}
@@ -140,12 +140,16 @@ export function DayChart(props: {
           )
         })}
         {expectedLine && (
+          // The white edge keeps the line visible on top of the colours.
+          <path d={expectedLine} fill="none" stroke="var(--color-paper)" strokeWidth="4" />
+        )}
+        {expectedLine && (
           <path
             d={expectedLine}
             fill="none"
             stroke="var(--color-ink)"
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
+            strokeWidth="2"
+            strokeDasharray="4 3"
           />
         )}
         <path

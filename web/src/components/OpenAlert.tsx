@@ -11,7 +11,7 @@ export function OpenAlert({ names }: { names: Map<string, string> }) {
   return (
     <Link
       to={alert.machine ? `/machines/${alert.machine}` : '/alerts'}
-      className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-panel px-5 py-3.5 hover:bg-raised sm:px-8"
+      className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line py-3 hover:bg-shade"
     >
       <StatusBadge status={alert.kind} />
       <span className="font-semibold">
