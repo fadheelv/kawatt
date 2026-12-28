@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link } from './PageLink'
 import type { Alert } from '../lib/api'
 import { formatFactoryTime, formatPeriod } from '../lib/format'
 import { MoreThanUsual } from './MoreThanUsual'

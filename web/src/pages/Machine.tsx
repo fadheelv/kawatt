@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
+import { Link } from '../components/PageLink'
 import { AlertList } from '../components/AlertList'
 import { Stat } from '../components/Page'
 import { PowerChart } from '../components/PowerChart'
@@ -16,8 +17,15 @@ import {
   type Point,
   type Range,
 } from '../lib/api'
-import { machineColor } from '../lib/day'
-import { formatDay, formatKw, formatKwh, formatNumber, formatPercent } from '../lib/format'
+import { SLOT_MS, machineColor } from '../lib/day'
+import {
+  formatDay,
+  formatFactoryTime,
+  formatKw,
+  formatKwh,
+  formatNumber,
+  formatPercent,
+} from '../lib/format'
 import { NotFound } from './NotFound'
 
 const RANGES = [
@@ -48,6 +56,8 @@ function reachesGap(points: Point[]): boolean {
 export function Machine() {
   const { slug = '' } = useParams()
   const [period, setPeriod] = useState<(typeof RANGES)[number]>(RANGES[0])
+  // Kept when the visitor changes the machine, to compare the same moment.
+  const [lookedAt, setLookedAt] = useState<number | null>(null)
   const summary = useSummary()
   const series = useSeries(slug, rangeFor(period.key, summary.data?.factory_time))
   const alerts = useAlerts({ machine: slug }, 5)
@@ -61,10 +71,18 @@ export function Machine() {
   const waiting = summary.data?.state === 'waiting'
   const recent = alerts.data?.pages[0]?.items ?? []
   const color = machineColor(slug)
+  const points = series.data?.points ?? []
+  const slot =
+    lookedAt === null || !points[0]
+      ? -1
+      : Math.floor((lookedAt - Date.parse(points[0].ts)) / SLOT_MS)
+  const then = points[slot]
+  const usual = then ? then.usual_kw : now?.usual_kw
+  const time = then?.ts ?? summary.data?.factory_time
   return (
     <>
       <StateNotice summary={summary.data} failed={series.isError || summary.isError} />
-      <nav aria-label="Machines" className="mb-8 flex gap-x-6 overflow-x-auto text-sm">
+      <nav aria-label="Machines" className="mb-6 flex gap-x-6 overflow-x-auto text-sm">
         <Link to="/" className="py-1 whitespace-nowrap underline-offset-6 hover:underline">
           All machines
         </Link>
@@ -84,18 +102,34 @@ export function Machine() {
       <div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
-            <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
-              {series.data?.name ?? now?.name ?? 'Machine'}
+            <h1 className="flex items-center gap-3 text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+              <span
+                className="h-[0.8em] w-2 shrink-0"
+                style={{ background: color, viewTransitionName: `color-${slug}` }}
+                aria-hidden="true"
+              />
+              <span className="w-fit" style={{ viewTransitionName: `name-${slug}` }}>
+                {series.data?.name ?? now?.name ?? 'Machine'}
+              </span>
             </h1>
             {now && !waiting && (
-              <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              // The status is about now, so it is hidden while looking back.
+              <span
+                className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 ${then ? 'invisible' : ''}`}
+              >
                 <StatusBadge status={now.status} />
                 {now.scenario && <SimulatedLabel />}
               </span>
             )}
           </div>
-          <Stat label="Power now" value={formatKw(now?.kw ?? null)}>
-            {now && now.usual_kw !== null && <p>{`usually ${formatNumber(now.usual_kw)}`}</p>}
+          <Stat
+            testId="machine-power"
+            label={then ? 'Power then' : 'Power now'}
+            value={formatKw(then ? then.kw : (now?.kw ?? null))}
+          >
+            {/* Always there, so the chart stays still while the cursor crosses a gap. */}
+            <p>{`usually ${usual == null ? '–' : formatNumber(usual)}`}</p>
+            {time && !waiting && <p>{formatFactoryTime(time)}</p>}
           </Stat>
           <Stat label="Expected tomorrow" value={formatKwh(forecast?.kwh ?? null)}>
             {forecast && forecast.low !== null && forecast.high !== null && (
@@ -103,11 +137,24 @@ export function Machine() {
             )}
           </Stat>
         </div>
-        <section aria-labelledby="power" className="mt-10">
+        <section aria-labelledby="power" className="mt-7">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="power" className="text-lg font-semibold">
-              Power in kW
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-5">
+              <h2 id="power" className="text-lg font-semibold">
+                Power in kW
+              </h2>
+              {then ? (
+                <button
+                  type="button"
+                  onClick={() => setLookedAt(null)}
+                  className="cursor-pointer text-sm font-medium underline underline-offset-4"
+                >
+                  Back to now
+                </button>
+              ) : (
+                <p className="text-sm text-ink-soft">Move along the chart to look back.</p>
+              )}
+            </div>
             <div
               role="group"
               aria-label="Period"
@@ -118,7 +165,10 @@ export function Machine() {
                   key={range.key}
                   type="button"
                   aria-pressed={period.key === range.key}
-                  onClick={() => setPeriod(range)}
+                  onClick={() => {
+                    setPeriod(range)
+                    setLookedAt(null)
+                  }}
                   className="cursor-pointer px-3 py-1 text-sm hover:bg-shade focus-visible:-outline-offset-2 aria-pressed:bg-ink aria-pressed:text-paper"
                 >
                   {range.label}
@@ -129,7 +179,15 @@ export function Machine() {
           {series.data ? (
             series.data.points.length > 0 && !(waiting && period.key === '48h') ? (
               <>
-                <PowerChart points={series.data.points} ticks={period.ticks} color={color} />
+                <PowerChart
+                  key={period.key}
+                  points={points}
+                  ticks={period.ticks}
+                  color={color}
+                  lookedAt={lookedAt}
+                  at={then ? slot : null}
+                  onLook={setLookedAt}
+                />
                 {reachesGap(series.data.points) && (
                   <p className="mt-2 text-sm text-ink-soft">
                     The sensors recorded nothing from 24 February to 25 March.
@@ -140,7 +198,7 @@ export function Machine() {
               <p className="py-16 text-center text-ink-soft">Waiting for data</p>
             )
           ) : (
-            <p className="py-16 text-center text-ink-soft">Loading…</p>
+            <p className="h-[27rem] py-16 text-center text-ink-soft">Loading…</p>
           )}
         </section>
       </div>

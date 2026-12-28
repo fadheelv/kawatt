@@ -1,6 +1,8 @@
-import { useEffect } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { useLayoutEffect } from 'react'
+import { Outlet, useLocation } from 'react-router'
+import { NavLink } from './PageLink'
 import { SOURCE_CODE } from '../lib/links'
+import { pageArrived } from '../lib/pageMove'
 import { Logo } from './Logo'
 import { DemoBanner } from './DemoBanner'
 
@@ -13,14 +15,15 @@ const PAGES = [
 
 export function AppShell() {
   const { pathname } = useLocation()
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.scrollTo(0, 0)
+    pageArrived()
   }, [pathname])
   return (
     <>
       <DemoBanner />
       <div className="mx-auto flex min-h-[calc(100dvh-2.25rem)] max-w-[76rem] flex-col px-4 sm:px-6">
-        <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 pt-6 pb-10">
+        <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 pt-5 pb-7">
           <NavLink
             to="/"
             className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight"

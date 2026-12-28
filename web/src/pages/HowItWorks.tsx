@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link } from '../components/PageLink'
 import { MoreThanUsual } from '../components/MoreThanUsual'
 import { PageTitle, Section, Stat } from '../components/Page'
 import { StateNotice } from '../components/StateNotice'

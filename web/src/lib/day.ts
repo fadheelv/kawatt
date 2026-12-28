@@ -4,6 +4,9 @@ import { formatFactoryHour } from './format'
 export const SLOT_MS = 15 * 60_000
 export const HOUR_MS = 60 * 60_000
 
+export const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, value))
+
 /** Below this a machine only shows sensor noise. */
 const NOISE_KW = 0.5
 const THINNEST = 2

@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link } from './PageLink'
 import { useAlerts } from '../lib/api'
 import { SimulatedLabel } from './SimulatedLabel'
 import { StatusBadge } from './StatusBadge'
@@ -11,7 +11,7 @@ export function OpenAlert({ names }: { names: Map<string, string> }) {
   return (
     <Link
       to={alert.machine ? `/machines/${alert.machine}` : '/alerts'}
-      className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line py-3 hover:bg-shade"
+      className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line py-2 hover:bg-shade"
     >
       <StatusBadge status={alert.kind} />
       <span className="font-semibold">

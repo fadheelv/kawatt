@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { alert, forecasts, points, series } from '../test/data'
@@ -133,4 +133,26 @@ test('unknown machine shows a not-found message', async () => {
   serve({ '/summary': summary() })
   open('/machines/nope')
   expect(await screen.findByText("This machine doesn't exist")).toBeInTheDocument()
+})
+
+test('looking back along the chart shows the power at that time', async () => {
+  serve(routes({ [`${PATH}/series`]: series({ points: points([42, 61, 62]) }) }))
+  open(PATH)
+  fireEvent.change(await screen.findByRole('slider'), { target: { value: 0 } })
+  expect(screen.getByTestId('machine-power')).toHaveTextContent('42 kW')
+  expect(screen.getByText('Power then')).toBeInTheDocument()
+  expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Wed 28 Mar, 09:00: 42 kW')
+  await userEvent.click(screen.getByRole('button', { name: 'Back to now' }))
+  expect(screen.getByTestId('machine-power')).toHaveTextContent('60 kW')
+})
+
+test('a gap in the recording is not shown as zero while looking back', async () => {
+  serve(routes({ [`${PATH}/series`]: series({ points: points([null, 61, 62]) }) }))
+  open(PATH)
+  fireEvent.change(await screen.findByRole('slider'), { target: { value: 0 } })
+  expect(screen.getByTestId('machine-power')).toHaveTextContent('–')
+  expect(screen.getByRole('slider')).toHaveAttribute(
+    'aria-valuetext',
+    'Wed 28 Mar, 09:00: No reading',
+  )
 })

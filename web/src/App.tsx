@@ -1,4 +1,3 @@
-import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell'
 import { PageBoundary } from './components/PageBoundary'
@@ -6,11 +5,9 @@ import { SourceProvider } from './components/SourceProvider'
 import { About } from './pages/About'
 import { Alerts } from './pages/Alerts'
 import { HowItWorks } from './pages/HowItWorks'
+import { Machine } from './pages/Machine'
 import { NotFound } from './pages/NotFound'
 import { Overview } from './pages/Overview'
-
-// The chart library is most of the code, and only this page needs it.
-const Machine = lazy(() => import('./pages/Machine').then((m) => ({ default: m.Machine })))
 
 export function App() {
   return (
@@ -22,9 +19,7 @@ export function App() {
             path="machines/:slug"
             element={
               <PageBoundary>
-                <Suspense fallback={<p>Loading…</p>}>
-                  <Machine />
-                </Suspense>
+                <Machine />
               </PageBoundary>
             }
           />

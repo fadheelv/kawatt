@@ -59,6 +59,18 @@ body {
   }
 }
 
+/* From page to page. Names and colours with the same name move, everything else fades. */
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+::view-transition-old(root) {
+  animation-duration: 90ms;
+}
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
 /* The timeline control lies invisibly over the chart, which draws its own cursor. */
 .timeline {
   appearance: none;

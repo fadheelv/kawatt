@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link } from './PageLink'
 import type { FactoryDay, Summary } from '../lib/api'
 import {
   expectedSoFar,
@@ -32,8 +32,8 @@ import { SimulatedLabel } from './SimulatedLabel'
 import { StatusBadge } from './StatusBadge'
 import { Wires, type Load } from './Wires'
 
-const ROW = 68
-const HEAD = 48
+const ROW = 60
+const HEAD = 44
 const WIDE = 920
 /** Thickness of a wire at its machine, compared with the stack it leaves. */
 const TAPER = 0.24
@@ -120,36 +120,45 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
   return (
     <>
       {allOff && <AllOff day={timeline} onLook={look} />}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr]">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-[1.5fr_1fr_1fr]">
         <div className="col-span-2 md:col-span-1">
-          <Stat large testId="factory-power" label={<h1>Factory power</h1>} value={formatKw(total)}>
-            {time && (
-              <p>
-                <time dateTime={time}>{formatFactoryTime(time)}</time> factory time
-              </p>
-            )}
-            <p className="text-base text-ink">
-              {past ? (
-                <button
-                  type="button"
-                  onClick={() => look(null)}
-                  className="cursor-pointer font-medium underline underline-offset-4"
-                >
-                  Back to now
-                </button>
-              ) : (
-                <Link
-                  to="/alerts"
-                  className={`font-medium underline underline-offset-4 ${summary.open_alerts ? 'text-alert' : ''}`}
-                >
-                  {summary.open_alerts
-                    ? `${summary.open_alerts} open ${summary.open_alerts === 1 ? 'alert' : 'alerts'}`
-                    : 'No open alerts'}
-                </Link>
+          <Stat
+            large
+            testId="factory-power"
+            label={
+              <div className="flex flex-wrap items-baseline gap-x-4">
+                <h1>Factory power</h1>
+                {past ? (
+                  <button
+                    type="button"
+                    onClick={() => look(null)}
+                    className="cursor-pointer underline underline-offset-4"
+                  >
+                    Back to now
+                  </button>
+                ) : (
+                  <Link
+                    to="/alerts"
+                    className={`underline underline-offset-4 ${summary.open_alerts ? 'text-alert' : ''}`}
+                  >
+                    {summary.open_alerts
+                      ? `${summary.open_alerts} open ${summary.open_alerts === 1 ? 'alert' : 'alerts'}`
+                      : 'No open alerts'}
+                  </Link>
+                )}
+              </div>
+            }
+            value={formatKw(total)}
+          >
+            {/* Two lines on a phone, so the chart stays still while the visitor moves along it. */}
+            <p className="flex min-h-10 flex-wrap content-start gap-x-4 sm:min-h-5">
+              {time && (
+                <span>
+                  <time dateTime={time}>{formatFactoryTime(time)}</time> factory time
+                </span>
               )}
+              {simulated && <span>Includes simulated power</span>}
             </p>
-            {/* Keeps its height, so the chart stays still while the visitor moves along it. */}
-            <p className="min-h-5">{simulated && 'Includes simulated power'}</p>
           </Stat>
         </div>
         <Stat label={<h2>Used today</h2>} value={formatKwh(today.kwh)}>
@@ -178,7 +187,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
       </div>
 
       {timeline && (
-        <div className="mt-10 mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="mt-6 mb-1 flex flex-wrap items-center gap-x-5 gap-y-3">
           <h2 className="text-lg font-semibold">Last 24 hours</h2>
           <button
             type="button"
@@ -265,10 +274,23 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
           )}
           <ul onPointerLeave={() => setFocus(null)}>
             {summary.machines.map((machine, i) => {
-              const { kw } = loads[i]!
+              const { kw, color, status } = loads[i]!
               const used = energyOf(machine.slug)
               return (
-                <li key={machine.slug} style={{ height: ROW }}>
+                <li key={machine.slug} className="relative" style={{ height: ROW }}>
+                  {/* The tip of the wire. It becomes the colour beside the title of the next page. */}
+                  <span
+                    className="absolute top-1/2 right-full w-1 -translate-y-1/2"
+                    style={{
+                      height: wires[i]!.end,
+                      background:
+                        status === 'high_usage' || status === 'off_hours'
+                          ? 'var(--color-alert)'
+                          : color,
+                      viewTransitionName: `color-${machine.slug}`,
+                    }}
+                    aria-hidden="true"
+                  />
                   <Link
                     to={`/machines/${machine.slug}`}
                     onPointerEnter={(event) =>
@@ -279,7 +301,10 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
                     className="group grid h-full grid-cols-[1fr_auto] items-center gap-x-3 rounded-md pl-3 hover:bg-shade sm:grid-cols-[1fr_5.5rem_5.5rem] sm:px-3"
                   >
                     <span className="min-w-0 leading-snug">
-                      <span className="block font-semibold group-hover:underline">
+                      <span
+                        className="block w-fit font-semibold group-hover:underline"
+                        style={{ viewTransitionName: `name-${machine.slug}` }}
+                      >
                         {machine.name}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-3">
@@ -288,7 +313,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
                         ) : (
                           <>
                             <StatusBadge status={machine.status} />
-                            {machine.scenario && <SimulatedLabel />}
+                            {machine.scenario && <SimulatedLabel short />}
                           </>
                         )}
                       </span>
@@ -326,7 +351,7 @@ function AllOff({ day, onLook }: { day?: FactoryDay; onLook: (time: number) => v
   const slot = day ? lastRunning(day) : null
   const time = day && slot !== null ? slotTime(day, slot) : null
   return (
-    <p className="mb-8 border-y border-line py-3">
+    <p className="mb-5 border-y border-line py-2">
       <span className="font-semibold">All machines are off.</span>
       {time !== null && ` They last ran on ${formatFactoryTime(new Date(time).toISOString())}.`}
       {day && time === null && ' They have not run in the last 24 hours.'} Time passes faster in

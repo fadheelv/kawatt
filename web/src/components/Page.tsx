@@ -35,11 +35,11 @@ export function Stat(props: {
       <div className="font-medium">{props.label}</div>
       <p
         data-testid={props.testId}
-        className={`font-semibold tracking-tight whitespace-nowrap ${props.large ? 'text-6xl leading-none sm:text-7xl' : 'text-2xl leading-tight sm:text-4xl'}`}
+        className={`font-semibold tracking-tight whitespace-nowrap ${props.large ? 'text-5xl leading-none sm:text-6xl' : 'text-2xl leading-tight sm:text-3xl'}`}
       >
         {props.value}
       </p>
-      <div className="mt-2 text-sm text-ink-soft">{props.children}</div>
+      <div className="mt-1.5 text-sm text-ink-soft">{props.children}</div>
     </div>
   )
 }

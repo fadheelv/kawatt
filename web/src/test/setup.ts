@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
-// jsdom has no layout, and Recharts waits for a size before it draws.
+// jsdom has no layout, and the charts need a size to draw.
 vi.stubGlobal(
   'ResizeObserver',
   class {

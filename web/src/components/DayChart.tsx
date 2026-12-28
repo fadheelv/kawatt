@@ -1,8 +1,9 @@
-import { Fragment, useMemo, type PointerEvent } from 'react'
+import { Fragment, useMemo } from 'react'
 import type { FactoryDay } from '../lib/api'
 import {
   HOUR_MS,
   SLOT_MS,
+  clamp,
   gridLines,
   groupOf,
   groupPower,
@@ -14,11 +15,11 @@ import {
 } from '../lib/day'
 import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
 import { useWidth } from '../lib/useWidth'
+import { Timeline } from './Timeline'
 
 export const BOTTOM = 28
 const LEFT = 34
 const READOUT = 246
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const iso = (time: number) => new Date(time).toISOString()
 
 export interface Moving {
@@ -80,12 +81,6 @@ export function DayChart(props: {
   const flow = groups.map((g) =>
     day.machines.reduce((kw, m, i) => kw + (groupOf(m.slug) === g.key ? (powers[i] ?? 0) : 0), 0),
   )
-
-  function follow(event: PointerEvent<HTMLInputElement>) {
-    const box = event.currentTarget.getBoundingClientRect()
-    const time = start + clamp((event.clientX - box.left) / box.width, 0, 1) * (now - start)
-    onLook(time >= now - SLOT_MS ? null : time)
-  }
 
   return (
     <div ref={ref} className="plot relative">
@@ -239,23 +234,14 @@ export function DayChart(props: {
           </dl>
         </div>
       )}
-      <input
-        type="range"
-        className="timeline absolute m-0"
-        style={{ left: x(start), width: x(now) - x(start), top: 0, height: base }}
-        aria-label="Look back over the last 24 hours"
-        aria-valuetext={`${formatFactoryTime(iso(slotTime(day, shown)))}: ${formatKw(totalAt(day, shown))}`}
-        min={0}
-        max={slots - 1}
-        value={shown}
-        onChange={(event) => {
-          const slot = Number(event.target.value)
-          onLook(slot === slots - 1 ? null : slotTime(day, slot) + SLOT_MS / 2)
-        }}
-        onPointerMove={follow}
-        onPointerDown={follow}
-        onPointerLeave={(event) => event.pointerType === 'mouse' && onLook(null)}
-        onKeyDown={(event) => event.key === 'Escape' && onLook(null)}
+      <Timeline
+        label="Look back over the last 24 hours"
+        valueText={`${formatFactoryTime(iso(slotTime(day, shown)))}: ${formatKw(totalAt(day, shown))}`}
+        start={start}
+        slots={slots}
+        at={at}
+        box={{ left: LEFT, width: width - LEFT, height: base }}
+        onLook={onLook}
       />
     </div>
   )

@@ -1,169 +1,232 @@
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceArea,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { useMemo } from 'react'
 import type { Point } from '../lib/api'
-import { gridLines } from '../lib/day'
+import { SLOT_MS, clamp, gridLines, periodsOf } from '../lib/day'
 import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
+import { useEased } from '../lib/useEased'
+import { useWidth } from '../lib/useWidth'
+import { Timeline } from './Timeline'
 
-const SLOT_MS = 15 * 60 * 1000
-const COLORS = {
-  usual: 'var(--color-ink)',
-  limit: 'var(--color-alert)',
-}
-
-interface Row extends Omit<Point, 'ts'> {
-  t: number
-}
-
-function simulatedPeriods(rows: Row[]): [number, number][] {
-  const periods: [number, number][] = []
-  for (const row of rows) {
-    if (!row.scenario) continue
-    const last = periods.at(-1)
-    if (last && last[1] === row.t) last[1] = row.t + SLOT_MS
-    else periods.push([row.t, row.t + SLOT_MS])
-  }
-  return periods
-}
+const TOP = 34
+const PLOT = 300
+const BASE = TOP + PLOT
+const HEIGHT = BASE + 28
+const LEFT = 34
+const TICK_WIDTH = 72
+const iso = (time: number) => new Date(time).toISOString()
 
 /** Ticks at round factory times, found in the data so that clock changes stay correct. */
 type TickUnit = 'hours' | 'days'
 
-function ticksFor(rows: Row[], unit: TickUnit): number[] {
-  const wanted = unit === 'hours' ? ['00:00', '06:00', '12:00', '18:00'] : ['00:00']
-  const ticks = rows
-    .map((row) => row.t)
-    .filter((t) => wanted.includes(formatFactoryHour(new Date(t).toISOString())))
-  const step = Math.ceil(ticks.length / 8)
-  return ticks.filter((_, i) => i % step === 0)
+function ticksFor(times: number[], unit: TickUnit, room: number): number[] {
+  const at = (hours: string[]) => times.filter((t) => hours.includes(formatFactoryHour(iso(t))))
+  const choices =
+    unit === 'hours' ? [at(['00:00', '06:00', '12:00', '18:00']), at(['00:00', '12:00'])] : []
+  const days = at(['00:00'])
+  const fitting = choices.find((ticks) => ticks.length <= room)
+  const step = Math.ceil(days.length / Math.max(1, room))
+  return fitting ?? days.filter((_, i) => i % step === 0)
 }
 
 function tickLabel(t: number): string {
-  const iso = new Date(t).toISOString()
-  const hour = formatFactoryHour(iso)
+  const hour = formatFactoryHour(iso(t))
   if (hour !== '00:00') return hour
-  return formatFactoryTime(iso).split(',')[0]!.replace(/^\w+ /, '')
+  return formatFactoryTime(iso(t)).split(',')[0]!.replace(/^\w+ /, '')
 }
 
-export function PowerChart({
-  points,
-  ticks,
-  color,
-}: {
+/** Power of one machine. It moves like the chart on the overview, and `at` is the chosen slot. */
+export function PowerChart(props: {
   points: Point[]
   ticks: TickUnit
   color: string
+  lookedAt: number | null
+  at: number | null
+  onLook: (time: number | null) => void
 }) {
+  const { points, color, lookedAt, at, onLook } = props
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const slots = points.length
+  const start = Date.parse(points[0]!.ts)
+  const end = start + slots * SLOT_MS
+  const largest = useMemo(
+    () => Math.max(1, ...points.flatMap((p) => [p.kw ?? 0, p.upper_kw ?? 0])) * 1.02,
+    [points],
+  )
+  const shown = points[at ?? slots - 1]!
+  const [now = 0, cursor = 0, max = 1, level = 0] = useEased([
+    end / SLOT_MS,
+    (at === null ? end : lookedAt!) / SLOT_MS,
+    largest,
+    shown.kw ?? 0,
+  ])
+  const drawn = useMemo(() => draw(points, width, max), [points, width, max])
   if (points.every((p) => p.kw === null)) {
     return <p className="py-16 text-center text-ink-soft">No readings in this period</p>
   }
-  const rows: Row[] = points.map(({ ts, ...rest }) => ({ ...rest, t: Date.parse(ts) }))
-  const periods = simulatedPeriods(rows)
-  const largest = Math.max(1, ...rows.flatMap((row) => [row.kw ?? 0, row.upper_kw ?? 0]))
-  const hasUsual = rows.some((row) => row.usual_kw !== null)
-  const hasLimit = rows.some((row) => row.upper_kw !== null)
+
+  const slotWidth = (width - LEFT) / slots
+  const x = (time: number) => LEFT + ((time - start) / SLOT_MS) * slotWidth
+  const y = (kw: number) => BASE - (kw / max) * PLOT
+  // New data slides in from the right.
+  const slide = `translate(${((end / SLOT_MS - now) * slotWidth).toFixed(2)})`
+  const cursorX = clamp(width - (now - cursor) * slotWidth, LEFT, width)
+  const looking = width - cursorX > 0.1
+  const simulated = periodsOf(points.map((p) => p.scenario))
+  const ticks = ticksFor(
+    points.map((p) => Date.parse(p.ts)),
+    props.ticks,
+    Math.floor((width - LEFT) / TICK_WIDTH),
+  )
+  const time = formatFactoryTime(shown.ts)
+  const value = shown.kw === null ? 'No reading' : formatKw(shown.kw)
   return (
     <figure>
       <figcaption className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <Key color={color} width={8} label="Power" />
-        {hasUsual && <Key color={COLORS.usual} width={2} label="Usual" />}
-        {hasLimit && <Key color={COLORS.limit} width={2} dashed label="Alert limit" />}
-        {periods.length > 0 && (
+        {drawn.usual && <Key color="var(--color-ink)" width={2} label="Usual" />}
+        {drawn.limit && <Key color="var(--color-alert)" width={2} dashed label="Alert limit" />}
+        {simulated.length > 0 && (
           <span className="inline-flex items-center gap-2">
-            <span className="h-3.5 w-5 bg-line-dark/30" aria-hidden="true" />
+            <span className="h-1.5 w-5 bg-line-dark" aria-hidden="true" />
             <span>Simulated scenario</span>
           </span>
         )}
       </figcaption>
-      <div
-        className="h-96"
-        role="img"
-        aria-label="Power over time in kW. The table below lists energy by day."
-      >
-        <ResponsiveContainer initialDimension={{ width: 800, height: 384 }}>
-          <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid syncWithTicks vertical={false} stroke="var(--color-line)" />
-            {periods.map(([from, to]) => (
-              <ReferenceArea
-                key={from}
-                x1={from}
-                x2={to}
-                fill="var(--color-line-dark)"
-                fillOpacity={0.18}
-                ifOverflow="hidden"
+      <div ref={ref} className="plot relative">
+        <svg width={width} height={HEIGHT} className="block w-full" aria-hidden="true">
+          <clipPath id="plot">
+            <rect x={LEFT} width={width - LEFT} height={HEIGHT} />
+          </clipPath>
+          <clipPath id="looked-back">
+            <rect x={LEFT} width={cursorX - LEFT} height={HEIGHT} />
+          </clipPath>
+          {gridLines(max).map((kw) => (
+            <g key={kw}>
+              <path d={`M${LEFT} ${y(kw)}H${width}`} stroke="var(--color-line)" />
+              <text
+                x={LEFT - 8}
+                y={y(kw) + 4}
+                textAnchor="end"
+                fontSize="13"
+                fill="var(--color-ink-soft)"
+              >
+                {kw}
+              </text>
+            </g>
+          ))}
+          <g clipPath="url(#plot)">
+            <g transform={slide}>
+              {simulated.map(([a, b]) => (
+                <rect
+                  key={points[a]!.ts}
+                  x={LEFT + a * slotWidth}
+                  y={TOP - 8}
+                  width={(b - a) * slotWidth}
+                  height="5"
+                  fill="var(--color-line-dark)"
+                />
+              ))}
+              {/* What comes after the chosen moment stays visible, but steps back. */}
+              <path d={drawn.area} fill={color} opacity={looking ? 0.25 : 1} />
+            </g>
+          </g>
+          {looking && (
+            <g clipPath="url(#looked-back)">
+              <path d={drawn.area} fill={color} transform={slide} />
+            </g>
+          )}
+          <g clipPath="url(#plot)" fill="none">
+            <g transform={slide}>
+              <g className="power-line">
+                <path d={drawn.line} stroke={color} />
+              </g>
+              <path d={drawn.usual} stroke="var(--color-paper)" strokeWidth="3.5" />
+              <path d={drawn.usual} stroke="var(--color-ink)" strokeWidth="1.5" />
+              <path
+                d={drawn.limit}
+                stroke="var(--color-alert)"
+                strokeWidth="2"
+                strokeDasharray="6 4"
               />
+            </g>
+          </g>
+          <g transform={slide}>
+            {ticks.map((t) => (
+              <g key={t}>
+                <path d={`M${x(t)} ${BASE}V${BASE + 5}`} stroke="var(--color-line-dark)" />
+                <text
+                  x={x(t)}
+                  y={HEIGHT - 6}
+                  textAnchor={x(t) > width - 30 ? 'end' : x(t) < LEFT + 10 ? 'start' : 'middle'}
+                  fontSize="13"
+                  fill="var(--color-ink-soft)"
+                >
+                  {tickLabel(t)}
+                </text>
+              </g>
             ))}
-            <XAxis
-              dataKey="t"
-              type="number"
-              scale="time"
-              domain={['dataMin', 'dataMax']}
-              ticks={ticksFor(rows, ticks)}
-              tickFormatter={tickLabel}
-              tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
-              stroke="var(--color-line-dark)"
-            />
-            <YAxis
-              width={40}
-              domain={[0, largest * 1.02]}
-              ticks={gridLines(largest)}
-              tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip
-              isAnimationActive={false}
-              cursor={{ stroke: 'var(--color-ink)' }}
-              content={({ active, payload }) =>
-                active && payload?.[0] ? <Readout row={payload[0].payload as Row} /> : null
-              }
-            />
-            <Area
-              dataKey="kw"
+          </g>
+          <path d={`M${LEFT} ${BASE}H${width}`} stroke="var(--color-line-dark)" />
+          {looking && (
+            <path d={`M${cursorX} ${TOP - 8}V${BASE}`} stroke="var(--color-ink)" strokeWidth="2" />
+          )}
+          {looking && shown.kw !== null && (
+            <circle
+              cx={cursorX}
+              cy={y(level)}
+              r="6"
               fill={color}
-              fillOpacity={1}
-              type="stepAfter"
-              stroke="none"
-              activeDot={false}
-              isAnimationActive={false}
+              stroke="var(--color-paper)"
+              strokeWidth="2.5"
             />
-            <Line
-              className="power-line"
-              type="stepAfter"
-              dataKey="kw"
-              stroke={color}
-              strokeWidth={1}
-              dot={false}
-              isAnimationActive={false}
-            />
-            <Line
-              dataKey="usual_kw"
-              stroke={COLORS.usual}
-              strokeWidth={1.5}
-              dot={false}
-              isAnimationActive={false}
-            />
-            <Line
-              dataKey="upper_kw"
-              stroke={COLORS.limit}
-              strokeWidth={2}
-              strokeDasharray="6 4"
-              dot={false}
-              isAnimationActive={false}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
+          )}
+          {at !== null && (
+            <text
+              x={clamp(cursorX, LEFT + 85, width - 90)}
+              y={TOP - 16}
+              textAnchor="middle"
+              fontSize="14"
+              fontWeight="600"
+              fill="var(--color-ink)"
+            >
+              {time}
+              <tspan dx="10">{value}</tspan>
+            </text>
+          )}
+        </svg>
+        <Timeline
+          label="Look back in time"
+          valueText={`${time}: ${value}`}
+          start={start}
+          slots={slots}
+          at={at}
+          box={{ left: LEFT, width: width - LEFT, height: BASE }}
+          onLook={onLook}
+        />
       </div>
     </figure>
   )
+}
+
+/** The shapes that only change with the data and the size, not while the cursor moves. */
+function draw(points: Point[], width: number, max: number) {
+  const x = (slot: number) => (LEFT + (slot / points.length) * (width - LEFT)).toFixed(1)
+  const y = (kw: number) => (BASE - (kw / max) * PLOT).toFixed(1)
+  /** Steps, because each value is an average over 15 minutes. Missing values leave a gap. */
+  const steps = (key: 'kw' | 'usual_kw' | 'upper_kw', close = false) =>
+    periodsOf(points.map((p) => p[key] !== null))
+      .map(([a, b]) => {
+        let path = ''
+        for (let i = a; i < b; i++)
+          path += `${path ? 'L' : 'M'}${x(i)} ${y(points[i]![key]!)}H${x(i + 1)}`
+        return close ? `${path}V${BASE}H${x(a)}Z` : path
+      })
+      .join('')
+  return {
+    area: steps('kw', true),
+    line: steps('kw'),
+    usual: steps('usual_kw'),
+    limit: steps('upper_kw'),
+  }
 }
 
 function Key(props: { color: string; width: number; dashed?: boolean; label: string }) {
@@ -179,17 +242,5 @@ function Key(props: { color: string; width: number; dashed?: boolean; label: str
       </svg>
       <span>{props.label}</span>
     </span>
-  )
-}
-
-function Readout({ row }: { row: Row }) {
-  return (
-    <div className="rounded-md border border-ink bg-paper px-3 py-2 text-sm">
-      <p className="text-ink-soft">{formatFactoryTime(new Date(row.t).toISOString())}</p>
-      <p className="font-semibold">{row.kw === null ? 'No reading' : formatKw(row.kw)}</p>
-      {row.usual_kw !== null && <p>Usual {formatKw(row.usual_kw)}</p>}
-      {row.upper_kw !== null && <p>Alert limit {formatKw(row.upper_kw)}</p>}
-      {row.scenario && <p className="text-ink-soft">Simulated</p>}
-    </div>
   )
 }
