@@ -17,9 +17,11 @@
 
 **A primary key on run, machine and minute makes ingestion repeatable.** The first value for a minute wins, and conflicts are ignored. A row lock on the run makes concurrent batches take turns, so alerts are evaluated in order.
 
+**Idle time passes faster.** In 42% of the shown time every machine is off, once for a whole day. The replayer then waits half a second between batches instead of five. It sends the same batches with the same times, so energy, alerts and forecasts are not affected.
+
 **Work happens inside the request, without a queue.** Six machines send one batch every five seconds and a batch takes milliseconds. A queue would add a second place for data to get lost. It becomes worthwhile when batches arrive faster than one worker can handle them.
 
-**A new run deletes the previous one.** The demo restarts about every hour. This keeps the database small, and a replayer that was replaced gets `409` instead of mixing its data into the new run. History from before the demo is a separate run that stays.
+**A new run deletes the previous one.** The demo restarts about every 35 minutes. This keeps the database small, and a replayer that was replaced gets `409` instead of mixing its data into the new run. History from before the demo is a separate run that stays.
 
 **The web app polls.** Data changes every five seconds, so a WebSocket would add connection handling without a visible benefit. Polling stops in hidden tabs.
 

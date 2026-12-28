@@ -45,6 +45,12 @@ export function totalAt(day: FactoryDay, slot: number): number | null {
   return sum(day.machines.map((m) => m.kw[slot] ?? null))
 }
 
+/** The last slot in which any machine ran. */
+export function lastRunning(day: FactoryDay): number | null {
+  const slot = Math.max(-1, ...day.machines.map((m) => m.kw.findLastIndex(hasPower)))
+  return slot < 0 ? null : slot
+}
+
 export interface PowerGroup {
   key: string
   name: string

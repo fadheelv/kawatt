@@ -1,5 +1,7 @@
 """Send recorded readings to the API, 15 factory minutes every 5 seconds, in a loop.
 
+Time passes ten times faster while no machine runs, because there is nothing to see.
+
 Each loop first catches up to SHOWN_FROM without pausing, so visitors arrive at an open alert.
 """
 
@@ -24,6 +26,9 @@ END = datetime(2018, 4, 3, 19, tzinfo=FACTORY_TZ)
 SHOWN_FROM = datetime(2018, 3, 27, 14, tzinfo=FACTORY_TZ)
 STEP = timedelta(minutes=15)
 PAUSE_SECONDS = 5
+IDLE_PAUSE_SECONDS = 0.5
+# One phase. Any limit from 50 to 400 W finds the same idle batches in the recording.
+RUNNING_W = 200
 MAX_RETRY_SECONDS = 60
 
 log = logging.getLogger("replayer")
@@ -99,7 +104,8 @@ def replay(
         body = {"run_id": run_id, "clock": batch.clock.isoformat(), "readings": readings}
         _post(client, "/ingest", body, sleep)
         if batch.clock >= SHOWN_FROM:
-            sleep(PAUSE_SECONDS)
+            running = any(r.power_w >= RUNNING_W for r in batch.readings)
+            sleep(PAUSE_SECONDS if running else IDLE_PAUSE_SECONDS)
     log.info("run %s finished", run_id)
 
 

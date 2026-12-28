@@ -84,7 +84,7 @@ def test_retry_sends_identical_batch():
 
 def test_delay_stops_growing_at_60_seconds():
     api = Api(*[500] * 9)
-    api.replay([Batch(T0 + STEP, [])])
+    api.replay([Batch(T0 + STEP, readings(0))])
     assert api.waits == [1, 2, 4, 8, 16, 32, 60, 60, 60, 5]
 
 
@@ -111,7 +111,7 @@ def test_recorded_data_is_in_time_order_with_six_machines():
 def test_catches_up_to_the_first_alert_without_waiting():
     api = Api()
     shown = SHOWN_FROM
-    api.replay([Batch(shown - STEP, []), Batch(shown, []), Batch(shown + STEP, [])])
+    api.replay([Batch(shown + STEP * i, readings(0)) for i in (-1, 0, 1)])
     assert len(api.bodies) == 3
     assert api.waits == [5, 5]
 
@@ -120,3 +120,20 @@ def test_first_view_comes_after_the_first_simulated_alert_opened():
     simulated = [r.ts for r in apply_scenarios(load_readings()) if r.scenario]
     # Two slots of 15 minutes open the alert.
     assert min(simulated) + STEP * 2 <= SHOWN_FROM < max(simulated)
+
+
+def test_time_passes_faster_while_no_machine_runs():
+    off = [Reading("pelletizer-1", T0, 20.0), Reading("exhaust-fan-1", T0, 0.0)]
+    one_runs = [*off, Reading("exhaust-fan-2", T0, 5500.0)]
+    api = Api()
+    api.replay([Batch(T0, off), Batch(T0, []), Batch(T0, one_runs)])
+    assert len(api.bodies) == 3
+    assert api.waits == [0.5, 0.5, 5]
+
+
+def test_the_simulated_run_during_closed_hours_is_shown_at_normal_speed():
+    evening = datetime(2018, 3, 28, 21, tzinfo=UTC)  # 18:00 at the factory
+    rows = apply_scenarios(load_readings())
+    api = Api()
+    api.replay(batches(rows, evening, evening + timedelta(hours=1)))
+    assert api.waits == [5, 5, 5, 5]

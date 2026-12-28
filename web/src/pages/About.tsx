@@ -33,7 +33,7 @@ export function About() {
         Kawatt shows how much energy each machine in a factory uses, and points out when something
         is unusual. This demo replays real measurements from an animal feed factory in Brazil,
         recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
-        and the replay restarts after about an hour.
+        and ten times faster while every machine is off. The replay restarts after about 35 minutes.
       </p>
       <p className="mt-3 max-w-prose">
         Two events are made up, so there is always something to see: Pelletizer 1 uses 30% more

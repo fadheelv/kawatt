@@ -150,8 +150,8 @@ test('looking back changes the power of the factory and every machine', async ()
   const timeline = await screen.findByRole('slider', { name: 'Look back over the last 24 hours' })
   expect(screen.getByText('180 kW')).toBeInTheDocument()
   fireEvent.change(timeline, { target: { value: '0' } })
-  expect(await screen.findByText('500 kW')).toBeInTheDocument()
-  expect(screen.getByText('Wed 28 Mar, 13:15')).toBeInTheDocument()
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('500 kW')
+  expect(screen.getAllByText('Wed 28 Mar, 13:15')).not.toHaveLength(0)
   expect(timeline).toHaveAttribute('aria-valuetext', 'Wed 28 Mar, 13:15: 500 kW')
   const machine = screen.getByRole('link', { name: /Pelletizer 1/ })
   expect(machine).toHaveTextContent('250 kW')
@@ -174,7 +174,7 @@ test('a machine without a reading at that time has no power, and neither has the
   serve({ '/summary': summary(), '/factory/day': day })
   open('/')
   fireEvent.change(await screen.findByRole('slider'), { target: { value: '0' } })
-  expect(await screen.findByText('Wed 28 Mar, 13:45')).toBeInTheDocument()
+  expect(await screen.findAllByText('Wed 28 Mar, 13:45')).not.toHaveLength(0)
   const machine = screen.getByRole('link', { name: /Pelletizer 1/ })
   expect(machine).toHaveTextContent('No reading')
   expect(screen.getByTestId('factory-power')).toHaveTextContent('–')
@@ -232,4 +232,53 @@ test('the overview works while the timeline is unavailable', async () => {
   open('/')
   expect(await screen.findByRole('link', { name: /Pelletizer 1/ })).toBeInTheDocument()
   expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+})
+
+const allOff = () =>
+  summary({ machines: summary().machines.map((m) => ({ ...m, kw: 0, status: 'off' as const })) })
+
+test('says when the machines last ran, and shows that moment', async () => {
+  const day = factoryDay({
+    power: [
+      [250, 0, 0, 0],
+      [240, 0, 0, 0],
+      [10, 0, 0, 0],
+    ],
+  })
+  serve({ '/summary': allOff(), '/factory/day': day })
+  open('/')
+  const notice = (await screen.findByText('All machines are off.')).parentElement
+  await waitFor(() => expect(notice).toHaveTextContent('They last ran on Wed 28 Mar, 13:15.'))
+  await userEvent.click(screen.getByRole('button', { name: 'See that moment' }))
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('500 kW')
+})
+
+test('says so when no machine ran in the last 24 hours', async () => {
+  const day = factoryDay({ power: [Array(4).fill(0), Array(4).fill(0), Array(4).fill(0)] })
+  serve({ '/summary': allOff(), '/factory/day': day })
+  open('/')
+  expect(await screen.findByText(/They have not run in the last 24 hours\./)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'See that moment' })).not.toBeInTheDocument()
+})
+
+test('a sensor without data does not count as a machine that is off', async () => {
+  const [first, ...rest] = allOff().machines
+  const machines = [{ ...first!, kw: null, status: 'offline' as const }, ...rest]
+  serve({ '/summary': summary({ machines }), '/factory/day': factoryDay() })
+  open('/')
+  await screen.findByRole('slider')
+  expect(screen.queryByText(/All machines are off/)).not.toBeInTheDocument()
+})
+
+test('the chart shows the numbers of the chosen moment next to the cursor', async () => {
+  serve({ '/summary': summary(), '/factory/day': factoryDay() })
+  open('/')
+  const timeline = await screen.findByRole('slider')
+  expect(screen.queryByTestId('readout')).not.toBeInTheDocument()
+  fireEvent.change(timeline, { target: { value: '0' } })
+  const readout = screen.getByTestId('readout')
+  expect(readout).toHaveTextContent('Wed 28 Mar, 13:15')
+  expect(readout).toHaveTextContent('Total500 kW')
+  expect(readout).toHaveTextContent('Pelletizer 1250 kW')
+  expect(readout).toHaveTextContent('Fans and contactors10 kW')
 })

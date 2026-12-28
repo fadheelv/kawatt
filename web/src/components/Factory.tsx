@@ -5,6 +5,7 @@ import {
   expectedSoFar,
   groupPower,
   hasPower,
+  lastRunning,
   machineColor,
   slotAt,
   slotCount,
@@ -51,6 +52,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
   // A fixed scale: a quiet evening has thin wires, not the same picture as a busy morning.
   const usual = summary.machines.reduce((sum, m) => sum + (m.usual_kw ?? 0), 0)
   const scaleKw = Math.max(1, usual, total ?? 0)
+  const allOff = summary.machines.every((m) => m.kw !== null && !hasPower(m.kw))
   const simulated = past ? timeline!.simulated[at] : summary.machines.some((m) => m.scenario)
   const time = past ? new Date(slotTime(timeline!, at)).toISOString() : summary.factory_time
 
@@ -62,6 +64,7 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
 
   return (
     <>
+      {allOff && <AllOff day={timeline} onLook={setLookedAt} />}
       <div className="grid gap-y-8 lg:grid-cols-[17rem_1fr]">
         <div className="grid content-between gap-x-6 gap-y-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-1">
           <section className="col-span-2 sm:col-span-1">
@@ -77,7 +80,6 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
                 <time dateTime={time}>{formatFactoryTime(time)}</time> factory time
               </Note>
             )}
-            {simulated && <Note>Includes simulated power</Note>}
             <p className="mt-1 min-h-8">
               {past ? (
                 <button
@@ -98,6 +100,8 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
                 </Link>
               )}
             </p>
+            {/* Keeps its height, so the chart stays still while the visitor moves along it. */}
+            <div className="min-h-5">{simulated && <Note>Includes simulated power</Note>}</div>
           </section>
           <section>
             <h2 className="font-semibold">Used today</h2>
@@ -213,6 +217,29 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
         Estimated 3-phase total of six machines. The sensors measured one phase.
       </p>
     </>
+  )
+}
+
+/** Without this, a page full of zeros looks broken. */
+function AllOff({ day, onLook }: { day?: FactoryDay; onLook: (time: number) => void }) {
+  const slot = day ? lastRunning(day) : null
+  const time = day && slot !== null ? slotTime(day, slot) : null
+  return (
+    <p className="mb-8 border-y border-line py-3">
+      <span className="font-semibold">All machines are off.</span>
+      {time !== null && ` They last ran on ${formatFactoryTime(new Date(time).toISOString())}.`}
+      {day && time === null && ' They have not run in the last 24 hours.'} Time passes faster in
+      this demo until one starts.{' '}
+      {time !== null && (
+        <button
+          type="button"
+          onClick={() => onLook(time)}
+          className="cursor-pointer font-semibold underline underline-offset-4"
+        >
+          See that moment
+        </button>
+      )}
+    </p>
   )
 }
 

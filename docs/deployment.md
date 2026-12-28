@@ -12,7 +12,7 @@ Render stops the container after 15 minutes without requests, and starts it agai
 
 Each start begins a new replay. The replayer sends the first day without pausing, so visitors arrive while a simulated alert is open.
 
-If a monthly limit is used up, the snapshot stays until the limit resets. A visit of 30 minutes moves about 15 MB out of the database, so Neon's 5 GB cover roughly 300 separate visits a month.
+If a monthly limit is used up, the snapshot stays until the limit resets. A visit of 30 minutes moves an estimated 23 MB out of the database, so Neon's 5 GB cover roughly 200 separate visits a month.
 
 ## Set up
 
@@ -35,4 +35,4 @@ docker build -f deploy/Dockerfile -t kawatt-free .
 
 ## Update the snapshot
 
-Do this when the API's answers change shape. Start the local stack, then run `npm run record-snapshot` in `web/`. It waits until the replay reaches 28 March 18:45, about ten minutes after a start.
+Do this when the API's answers change shape. Start the local stack, then run `npm run record-snapshot` in `web/`. It waits until the replay reaches 28 March 18:45, about eight minutes after a start.

@@ -71,8 +71,9 @@ export function HowItWorks() {
           >
             <p>
               A small program plays the part of the sensors. Every five seconds it sends 15 minutes
-              of recorded power, one value per machine and minute. It only knows the public API and
-              needs a key, as a real gateway in a factory would.
+              of recorded power, one value per machine and minute. It goes faster while every
+              machine is off. It only knows the public API and needs a key, as a real gateway in a
+              factory would.
             </p>
           </Step>
           <Step

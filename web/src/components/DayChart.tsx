@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react'
+import { Fragment, type PointerEvent } from 'react'
 import type { FactoryDay } from '../lib/api'
 import {
   HOUR_MS,
@@ -17,7 +17,9 @@ const HEIGHT = 250
 const TOP = 22
 const BOTTOM = 26
 const LEFT = 36
+const READOUT = 246
 
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const iso = (time: number) => new Date(time).toISOString()
 
 /** Stacked power of the last 24 hours. Moving along it lets the visitor look back. */
@@ -81,6 +83,15 @@ export function DayChart(props: {
 
   const cursor = at === null ? null : slotTime(day, at)
   const shown = at ?? slots - 1
+
+  const cursorX = cursor === null ? 0 : x(cursor + SLOT_MS / 2)
+  // Beside the cursor. On a phone above the chart, where the finger doesn't cover it.
+  const place =
+    width < 560
+      ? { bottom: HEIGHT - TOP + 12, left: clamp(cursorX - READOUT / 2, 0, width - READOUT) }
+      : cursorX > width / 2
+        ? { top: TOP, right: width - cursorX + 10 }
+        : { top: TOP, left: cursorX + 10 }
 
   function follow(event: PointerEvent<HTMLInputElement>) {
     const box = event.currentTarget.getBoundingClientRect()
@@ -158,6 +169,29 @@ export function DayChart(props: {
           strokeWidth="2"
         />
       </svg>
+      {at !== null && (
+        <div
+          data-testid="readout"
+          aria-hidden="true"
+          className="pointer-events-none absolute z-10 border border-ink bg-paper px-3 py-2 text-sm whitespace-nowrap"
+          style={{ width: READOUT, ...place }}
+        >
+          <p className="mb-1">{formatFactoryTime(iso(slotTime(day, at)))}</p>
+          <dl className="grid grid-cols-[auto_auto] gap-x-5">
+            <dt className="font-semibold">Total</dt>
+            <dd className="text-right font-semibold">{formatKw(totalAt(day, at))}</dd>
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                <dt className="flex items-center gap-2">
+                  <span className="size-2.5" style={{ background: g.color }} />
+                  {g.name}
+                </dt>
+                <dd className="text-right">{formatKw(g.kw[at] ?? null)}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </div>
+      )}
       <input
         type="range"
         className="timeline absolute m-0"
