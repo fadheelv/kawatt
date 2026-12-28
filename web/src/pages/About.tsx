@@ -27,9 +27,9 @@ export function About() {
   const coverage = slugs.map((slug) => quality[slug].coverage_of_seconds)
   const average = Math.round((coverage.reduce((a, b) => a + b, 0) / coverage.length) * 100)
   return (
-    <article className="rounded-md bg-panel p-5 leading-relaxed sm:p-7">
-      <h1 className="text-3xl font-bold">About the data</h1>
-      <p className="mt-4 max-w-prose">
+    <article className="rounded-lg bg-panel p-5 leading-relaxed sm:p-8">
+      <h1 className="text-4xl leading-tight font-extrabold sm:text-5xl">About the data</h1>
+      <p className="mt-5 max-w-prose text-lg">
         Kawatt shows how much energy each machine in a factory uses, and points out when something
         is unusual. This demo replays real measurements from an animal feed factory in Brazil,
         recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
@@ -132,9 +132,9 @@ export function About() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-9">
-      <h2 className="mb-3 text-xl font-bold">{title}</h2>
-      {children}
+    <section className="mt-10 grid gap-x-12 gap-y-3 border-t border-cabinet pt-8 lg:grid-cols-[14rem_1fr]">
+      <h2 className="text-xl leading-snug font-bold">{title}</h2>
+      <div className="min-w-0">{children}</div>
     </section>
   )
 }

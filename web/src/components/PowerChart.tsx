@@ -1,4 +1,5 @@
 import {
+  Area,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -9,11 +10,11 @@ import {
   YAxis,
 } from 'recharts'
 import type { Point } from '../lib/api'
+import { gridLines } from '../lib/day'
 import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
 
 const SLOT_MS = 15 * 60 * 1000
 const COLORS = {
-  power: 'var(--color-wire)',
   usual: 'var(--color-silent)',
   limit: 'var(--color-high)',
 }
@@ -52,42 +53,51 @@ function tickLabel(t: number): string {
   return formatFactoryTime(iso).split(',')[0]!.replace(/^\w+ /, '')
 }
 
-export function PowerChart({ points, ticks }: { points: Point[]; ticks: TickUnit }) {
+export function PowerChart({
+  points,
+  ticks,
+  color,
+}: {
+  points: Point[]
+  ticks: TickUnit
+  color: string
+}) {
   if (points.every((p) => p.kw === null)) {
     return <p className="py-16 text-center text-ink-soft">No readings in this period</p>
   }
   const rows: Row[] = points.map(({ ts, ...rest }) => ({ ...rest, t: Date.parse(ts) }))
   const periods = simulatedPeriods(rows)
+  const largest = Math.max(1, ...rows.flatMap((row) => [row.kw ?? 0, row.upper_kw ?? 0]))
   const hasUsual = rows.some((row) => row.usual_kw !== null)
   const hasLimit = rows.some((row) => row.upper_kw !== null)
   return (
     <figure>
       <figcaption className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Key color={COLORS.power} width={3} label="Power" />
+        <Key color={color} width={3} label="Power" />
         {hasUsual && <Key color={COLORS.usual} width={2} label="Usual" />}
         {hasLimit && <Key color={COLORS.limit} width={2} dashed label="Alert limit" />}
         {periods.length > 0 && (
           <span className="inline-flex items-center gap-2">
-            <span className="h-3.5 w-5 bg-closed/20" aria-hidden="true" />
+            <span className="h-3.5 w-5 bg-closed/30" aria-hidden="true" />
             <span>Simulated scenario</span>
           </span>
         )}
       </figcaption>
       <div
-        className="h-72"
+        className="h-80"
         role="img"
         aria-label="Power over time in kW. The table below lists energy by day."
       >
-        <ResponsiveContainer initialDimension={{ width: 800, height: 288 }}>
+        <ResponsiveContainer initialDimension={{ width: 800, height: 320 }}>
           <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-cabinet)" />
+            <CartesianGrid syncWithTicks vertical={false} stroke="var(--color-cabinet)" />
             {periods.map(([from, to]) => (
               <ReferenceArea
                 key={from}
                 x1={from}
                 x2={to}
                 fill="var(--color-closed)"
-                fillOpacity={0.2}
+                fillOpacity={0.3}
                 ifOverflow="hidden"
               />
             ))}
@@ -102,8 +112,9 @@ export function PowerChart({ points, ticks }: { points: Point[]; ticks: TickUnit
               stroke="var(--color-cabinet-dark)"
             />
             <YAxis
-              width={44}
-              domain={[0, 'auto']}
+              width={40}
+              domain={[0, largest * 1.02]}
+              ticks={gridLines(largest)}
               tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
               axisLine={false}
               tickLine={false}
@@ -114,6 +125,14 @@ export function PowerChart({ points, ticks }: { points: Point[]; ticks: TickUnit
               content={({ active, payload }) =>
                 active && payload?.[0] ? <Readout row={payload[0].payload as Row} /> : null
               }
+            />
+            <Area
+              dataKey="kw"
+              fill={color}
+              fillOpacity={0.28}
+              stroke="none"
+              activeDot={false}
+              isAnimationActive={false}
             />
             <Line
               dataKey="usual_kw"
@@ -133,7 +152,7 @@ export function PowerChart({ points, ticks }: { points: Point[]; ticks: TickUnit
             <Line
               className="power-line"
               dataKey="kw"
-              stroke={COLORS.power}
+              stroke={color}
               strokeWidth={2.5}
               dot={false}
               isAnimationActive={false}
@@ -163,7 +182,7 @@ function Key(props: { color: string; width: number; dashed?: boolean; label: str
 
 function Readout({ row }: { row: Row }) {
   return (
-    <div className="rounded border border-cabinet-dark bg-white px-3 py-2 text-sm shadow-sm">
+    <div className="rounded border border-cabinet-dark bg-raised px-3 py-2 text-sm">
       <p className="text-ink-soft">{formatFactoryTime(new Date(row.t).toISOString())}</p>
       <p className="font-bold">{row.kw === null ? 'No reading' : formatKw(row.kw)}</p>
       {row.usual_kw !== null && <p>Usual {formatKw(row.usual_kw)}</p>}

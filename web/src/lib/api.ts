@@ -79,6 +79,34 @@ export interface Forecasts {
   items: (Estimate & { machine: string | null })[]
 }
 
+export interface MachineDay {
+  slug: string
+  name: string
+  today_kwh: number | null
+  /** One value per 15-minute slot, from the start of the FactoryDay. */
+  kw: (number | null)[]
+}
+
+/** The last 24 hours of every machine, and what was expected for the current day. */
+export interface FactoryDay {
+  start: string | null
+  midnight: string | null
+  /** The next midnight. */
+  end: string | null
+  machines: MachineDay[]
+  simulated: boolean[]
+  /** Hours 0 to 23 of the current day. */
+  expected_kw: number[] | null
+}
+
+/** What the pipeline handled in the current replay. */
+export interface Stats {
+  replay_from: string | null
+  readings: number
+  slots: number
+  alerts: number
+}
+
 export interface AlertFilters {
   machine?: string
   kind?: string
@@ -211,6 +239,25 @@ export function useForecasts() {
     queryKey: [source, 'forecasts'],
     queryFn: () =>
       source === 'snapshot' ? getSaved<Forecasts>('forecasts') : getLive<Forecasts>('/forecasts'),
+    ...(source === 'snapshot' && SAVED),
+  })
+}
+
+export function useFactoryDay() {
+  const source = useSource()
+  return useQuery({
+    queryKey: [source, 'day'],
+    queryFn: () =>
+      source === 'snapshot' ? getSaved<FactoryDay>('day') : getLive<FactoryDay>('/factory/day'),
+    ...(source === 'snapshot' && SAVED),
+  })
+}
+
+export function useStats() {
+  const source = useSource()
+  return useQuery({
+    queryKey: [source, 'stats'],
+    queryFn: () => (source === 'snapshot' ? getSaved<Stats>('stats') : getLive<Stats>('/stats')),
     ...(source === 'snapshot' && SAVED),
   })
 }

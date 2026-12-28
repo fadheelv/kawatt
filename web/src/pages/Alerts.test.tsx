@@ -14,7 +14,7 @@ test('shows when, where and why', async () => {
   const row = (await screen.findByText(/30% above the usual/)).closest('li')!
   expect(row).toHaveTextContent('High usage')
   expect(row).toHaveTextContent('Pelletizer 1')
-  expect(row).toHaveTextContent('Wed 28 Mar, 14:15 to Wed 28 Mar, 15:45')
+  expect(row).toHaveTextContent('Wed 28 Mar, 14:15 to 15:45')
   expect(row).not.toHaveTextContent('Simulated scenario')
   expect(screen.getByText('Times are factory time (Brazil).')).toBeInTheDocument()
 })

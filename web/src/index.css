@@ -1,19 +1,40 @@
 @import '@fontsource-variable/archivo/wdth.css';
 @import 'tailwindcss';
 
-/* Cabinet grey is the usual paint of electrical cabinets. Brown is the colour of phase L1,
-   the one phase this factory's sensors measured. */
+/* Two surfaces. Measurements over time sit inside the electrical cabinet, which is dark, so the
+   wires stand out. Text and tables sit on the light panel. Cabinet grey is the usual paint of
+   electrical cabinets. Brown is the colour of phase L1, the one phase the sensors measured. */
 @theme {
   --font-sans: 'Archivo Variable', system-ui, sans-serif;
   --color-cabinet: #d5d9d5;
   --color-cabinet-dark: #b9c0ba;
   --color-panel: #f4f6f4;
+  --color-raised: #ffffff;
   --color-ink: #18211e;
   --color-ink-soft: #4a5651;
-  --color-wire: #8a4b12;
+  --color-wire: #874a10;
+  --color-wire-2: #bf7a14;
+  --color-wire-3: #1b76b5;
   --color-closed: #6d3fc0;
   --color-high: #b3261e;
   --color-silent: #5b6661;
+}
+
+.inside {
+  --color-cabinet: #33403b;
+  --color-cabinet-dark: #51605a;
+  --color-panel: #17201d;
+  --color-raised: #222d29;
+  --color-ink: #eff3f0;
+  --color-ink-soft: #a8b5ae;
+  --color-wire: #a8501a;
+  --color-wire-2: #c4922a;
+  --color-wire-3: #3f8fd0;
+  --color-closed: #b89cff;
+  --color-high: #ff7a6e;
+  --color-silent: #8d9b94;
+  background: var(--color-panel);
+  color: var(--color-ink);
 }
 
 :root {
@@ -28,11 +49,87 @@ body {
 
 h1,
 h2,
+h3,
 .wide {
   font-stretch: 112%;
+}
+
+h1,
+.wider {
+  font-stretch: 125%;
+  letter-spacing: -0.02em;
 }
 
 :focus-visible {
   outline: 3px solid var(--color-closed);
   outline-offset: 2px;
+}
+
+/* Where the wires fan out from the supply to the machines. */
+.fan {
+  --fan: 2.75rem;
+}
+@media (width >= 40rem) {
+  .fan {
+    --fan: 8rem;
+  }
+}
+@media (width >= 64rem) {
+  .fan {
+    --fan: 9rem;
+  }
+}
+@media (width >= 75rem) {
+  .fan {
+    --fan: 14.5rem;
+  }
+}
+
+.branch {
+  transition:
+    d 500ms ease-out,
+    fill 300ms;
+}
+
+/* Runs towards the machine, only on wires that carry power now. */
+.current {
+  animation: current 1.6s linear infinite;
+}
+@keyframes current {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -44;
+  }
+}
+
+/* The timeline control lies invisibly over the chart, which draws its own cursor. */
+.timeline {
+  appearance: none;
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.timeline::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 100%;
+}
+.timeline::-moz-range-thumb {
+  width: 1px;
+  border: 0;
+}
+.plot:has(.timeline:focus-visible) {
+  outline: 3px solid var(--color-closed);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .branch {
+    transition: none;
+  }
+  .current {
+    animation: none;
+  }
 }

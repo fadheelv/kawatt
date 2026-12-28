@@ -33,9 +33,13 @@ export function Alerts() {
         summary={summary.data}
         failed={summary.isError || (alerts.isError && !unknownMachine)}
       />
-      <div className="rounded-md bg-panel p-5 sm:p-7">
-        <h1 className="text-3xl font-bold">Alerts</h1>
-        <div className="mt-5 flex flex-wrap items-end gap-4 border-b border-cabinet pb-5">
+      <div className="rounded-lg bg-panel p-5 sm:p-8">
+        <h1 className="text-4xl font-extrabold sm:text-5xl">Alerts</h1>
+        <p className="mt-3 max-w-prose text-ink-soft">
+          Every time a machine used far more power than usual, ran while the factory should be
+          closed, or went silent.
+        </p>
+        <div className="mt-6 flex flex-wrap items-end gap-4 border-b border-cabinet pb-5">
           <Filter label="Machine" value={machine ?? ''} onChange={(v) => choose('machine', v)}>
             <option value="">All machines</option>
             {machines
@@ -76,7 +80,7 @@ export function Alerts() {
             type="button"
             disabled={alerts.isFetchingNextPage}
             onClick={() => alerts.fetchNextPage()}
-            className="mt-4 cursor-pointer rounded border border-ink-soft px-4 py-2 font-medium hover:bg-white"
+            className="mt-4 cursor-pointer rounded border border-ink-soft px-4 py-2 font-medium hover:bg-raised"
           >
             Show older alerts
           </button>
@@ -98,7 +102,7 @@ function Filter(props: {
       <select
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
-        className="mt-1 block min-w-44 rounded border border-ink-soft bg-white px-3 py-2 text-base"
+        className="mt-1 block min-w-44 rounded border border-ink-soft bg-raised px-3 py-2 text-base"
       >
         {props.children}
       </select>

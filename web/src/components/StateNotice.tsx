@@ -25,7 +25,9 @@ export function StateNotice({ summary, failed }: { summary?: Summary; failed: bo
   return (
     <div role="status">
       {text && (
-        <p className="mb-6 rounded border-2 border-ink bg-panel px-4 py-3 font-semibold">{text}</p>
+        <p className="mb-4 rounded-lg border-2 border-ink bg-panel px-5 py-3 font-semibold sm:px-8">
+          {text}
+        </p>
       )}
     </div>
   )

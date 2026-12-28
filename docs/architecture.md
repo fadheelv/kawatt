@@ -27,6 +27,10 @@
 
 **Medians and hourly sums are calculated in the database.** Sending the 480 values behind every median to the API used most of the database traffic, which free hosting limits. Tests compare the results with the Python rules that the analysis uses.
 
+**One request draws the overview's day.** `/factory/day` returns 96 slots for all six machines, about 4 KB. The browser adds them up, so looking back in time needs no further requests.
+
+**Forecasts keep their hours.** The daily total hides the closed hours, so the 24 hourly values are stored too and drawn next to the measured power. Forecasts made before this was added have no hours, and the chart leaves the line out.
+
 **The web app never mixes live data and the snapshot.** One switch decides the source for every request, so a page can't show two moments at once.
 
 **One factor turns one phase into three.** Stored values stay as measured. `total_kw` in `domain/energy.py` is the only place that multiplies.

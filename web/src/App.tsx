@@ -5,6 +5,7 @@ import { PageBoundary } from './components/PageBoundary'
 import { SourceProvider } from './components/SourceProvider'
 import { About } from './pages/About'
 import { Alerts } from './pages/Alerts'
+import { HowItWorks } from './pages/HowItWorks'
 import { NotFound } from './pages/NotFound'
 import { Overview } from './pages/Overview'
 
@@ -28,6 +29,7 @@ export function App() {
             }
           />
           <Route path="alerts" element={<Alerts />} />
+          <Route path="how-it-works" element={<HowItWorks />} />
           <Route path="about" element={<About />} />
           <Route path="*" element={<NotFound />} />
         </Route>

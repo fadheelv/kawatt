@@ -33,6 +33,12 @@ export function formatFactoryHour(iso: string): string {
   return `${p.hour}:${p.minute}`
 }
 
+export function formatPeriod(from: string, to: string): string {
+  const [start, end] = [formatFactoryTime(from), formatFactoryTime(to)]
+  const sameDay = start.split(',')[0] === end.split(',')[0]
+  return `${start} to ${sameDay ? formatFactoryHour(to) : end}`
+}
+
 /** A calendar day such as 2018-03-28, which has no time zone. */
 export function formatDay(day: string): string {
   const p = parts(dayParts, new Date(`${day}T00:00:00Z`))

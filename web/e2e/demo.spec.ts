@@ -16,10 +16,17 @@ test('a visitor can follow a machine from the overview to its data', async ({ pa
   page.on('pageerror', (error) => problems.push(error.message))
 
   await page.goto('/')
-  const machine = page.getByRole('link', { name: /Pelletizer 1/ })
+  const machine = page.locator('a[href="/machines/pelletizer-1"]').last()
   await expect(machine).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Used today')).toBeVisible()
   await checkPage(page)
+
+  const slider = page.getByRole('slider')
+  await slider.focus()
+  await page.keyboard.press('Home')
+  await expect(page.getByRole('button', { name: 'Back to now' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to now' }).click()
+  await expect(page.getByRole('button', { name: 'Back to now' })).toBeHidden()
 
   await machine.click()
   await expect(page.getByRole('heading', { name: 'Pelletizer 1' })).toBeVisible()
@@ -39,6 +46,10 @@ test('a visitor can follow a machine from the overview to its data', async ({ pa
   await expect(page.getByLabel('Type')).toHaveValue('offline')
   await checkPage(page)
 
+  await page.getByRole('link', { name: 'How it works' }).click()
+  await expect(page.getByTestId('worked-example')).toBeVisible()
+  await checkPage(page)
+
   await page.getByRole('link', { name: 'About the data' }).click()
   await expect(page.getByRole('link', { name: /IMDELD/ })).toBeVisible()
   await checkPage(page)
@@ -51,9 +62,10 @@ test('a sleeping server shows a snapshot until the live demo is back', async ({ 
   await page.route(api, (route) => route.abort())
   await page.goto('/')
   await expect(page.getByRole('status')).toContainText('This is a snapshot from Wed 28 Mar, 18:45')
-  await expect(page.getByRole('link', { name: /Exhaust Fan 2/ })).toContainText('Simulated')
+  const fan = page.locator('a[href="/machines/exhaust-fan-2"]').last()
+  await expect(fan).toContainText('Simulated')
   await checkPage(page)
-  await page.getByRole('link', { name: /Exhaust Fan 2/ }).click()
+  await fan.click()
   await expect(page.locator('.power-line path')).toBeVisible()
   await page.getByRole('button', { name: '7 days' }).click()
   await expect(page.locator('.power-line path')).toBeVisible()

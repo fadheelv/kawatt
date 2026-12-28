@@ -4,9 +4,11 @@ Machine-level energy monitoring for factories. The name joins the Indonesian wor
 
 Kawatt collects power readings from machines, turns them into energy, and points out when something is unusual: a machine that uses more than it normally does, one that runs while the factory is closed, or a sensor that has gone silent. It also estimates how much energy the next day will need.
 
-![Overview with six machines on one supply line](docs/images/overview.png)
+![Overview: the factory's power splits into six machines, above a chart of the last 24 hours](docs/images/overview.png)
 
 The demo replays public measurements from a factory in Brazil. It is not live, and two events are simulated and labelled as such.
+
+Drag along the chart on the overview to see how the power was divided at any moment of the last 24 hours. The page *How it works* follows one reading from the sensor to the alert, with values from the running replay.
 
 ## Run it
 

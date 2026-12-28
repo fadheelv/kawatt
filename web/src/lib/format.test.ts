@@ -6,6 +6,7 @@ import {
   formatKw,
   formatKwh,
   formatPercent,
+  formatPeriod,
 } from './format'
 
 test('formats factory time the same with TZ=Asia/Jakarta', () => {
@@ -38,4 +39,13 @@ test('never rounds incomplete data up to 100%', () => {
 
 test('formats cost in rupiah', () => {
   expect(formatCost(1000, 1500)).toBe('Rp 1,500,000')
+})
+
+test('a period names its second day only when it is another day', () => {
+  expect(formatPeriod('2018-03-28T17:15:00Z', '2018-03-28T18:45:00Z')).toBe(
+    'Wed 28 Mar, 14:15 to 15:45',
+  )
+  expect(formatPeriod('2018-03-28T17:15:00Z', '2018-03-29T03:15:00Z')).toBe(
+    'Wed 28 Mar, 14:15 to Thu 29 Mar, 00:15',
+  )
 })

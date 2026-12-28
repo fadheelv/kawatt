@@ -1,5 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
+import { alert, factoryDay } from '../test/data'
 import { open, serve, summary } from '../test/server'
 
 test('shows machines, totals and the demo banner', async () => {
@@ -140,4 +142,95 @@ test('leaving a page works in browsers where scrollTo returns a promise', async 
   const { unmount } = open('/')
   await screen.findByText('4,210 kWh')
   expect(() => unmount()).not.toThrow()
+})
+
+test('looking back changes the power of the factory and every machine', async () => {
+  serve({ '/summary': summary(), '/factory/day': factoryDay() })
+  open('/')
+  const timeline = await screen.findByRole('slider', { name: 'Look back over the last 24 hours' })
+  expect(screen.getByText('180 kW')).toBeInTheDocument()
+  fireEvent.change(timeline, { target: { value: '0' } })
+  expect(await screen.findByText('500 kW')).toBeInTheDocument()
+  expect(screen.getByText('Wed 28 Mar, 13:15')).toBeInTheDocument()
+  expect(timeline).toHaveAttribute('aria-valuetext', 'Wed 28 Mar, 13:15: 500 kW')
+  const machine = screen.getByRole('link', { name: /Pelletizer 1/ })
+  expect(machine).toHaveTextContent('250 kW')
+  expect(machine).toHaveTextContent('50% of the factory')
+  // The status is only known for now.
+  expect(machine).not.toHaveTextContent('Normal')
+  await userEvent.click(screen.getByRole('button', { name: 'Back to now' }))
+  expect(screen.getByText('180 kW')).toBeInTheDocument()
+  expect(machine).toHaveTextContent('Normal')
+})
+
+test('a machine without a reading at that time has no power, and neither has the total', async () => {
+  const day = factoryDay({
+    power: [
+      [null, 240],
+      [230, 220],
+      [10, 10],
+    ],
+  })
+  serve({ '/summary': summary(), '/factory/day': day })
+  open('/')
+  fireEvent.change(await screen.findByRole('slider'), { target: { value: '0' } })
+  expect(await screen.findByText('Wed 28 Mar, 13:45')).toBeInTheDocument()
+  const machine = screen.getByRole('link', { name: /Pelletizer 1/ })
+  expect(machine).toHaveTextContent('No reading')
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('–')
+})
+
+test('looking back at simulated time says so', async () => {
+  const day = factoryDay({ simulated: [true, false, false, false] })
+  serve({ '/summary': summary(), '/factory/day': day })
+  open('/')
+  fireEvent.change(await screen.findByRole('slider'), { target: { value: '0' } })
+  expect(await screen.findByText('Includes simulated power')).toBeInTheDocument()
+})
+
+test('an open alert is explained on the overview', async () => {
+  serve({
+    '/summary': summary({ open_alerts: 1 }),
+    '/alerts': { items: [alert({ scenario: true })], next_cursor: null },
+  })
+  open('/')
+  const banner = await screen.findByRole('link', { name: /30% above the usual/ })
+  expect(banner).toHaveTextContent('Pelletizer 1')
+  expect(banner).toHaveTextContent('Simulated scenario')
+  expect(banner).toHaveAttribute('href', '/machines/pelletizer-1')
+})
+
+test('a closed alert is not announced', async () => {
+  serve({
+    '/summary': summary(),
+    '/alerts': { items: [alert({ closed_at: '2018-03-28T17:45:00Z' })], next_cursor: null },
+  })
+  open('/')
+  await screen.findByText('4,210 kWh')
+  expect(screen.queryByRole('link', { name: /30% above/ })).not.toBeInTheDocument()
+})
+
+test('shows which machine used the energy of today', async () => {
+  serve({ '/summary': summary(), '/factory/day': factoryDay() })
+  open('/')
+  const list = await screen.findByRole('list', { name: 'Energy used today by machine' })
+  const first = within(list).getAllByRole('listitem')[0]!
+  expect(first).toHaveTextContent('Pelletizer 1')
+  expect(first).toHaveTextContent('2,000 kWh')
+  expect(first).toHaveTextContent('55%')
+})
+
+test('compares today with what was expected by now', async () => {
+  const day = factoryDay({ expected: Array(24).fill(300) })
+  serve({ '/summary': summary(), '/factory/day': day })
+  open('/')
+  // 14.25 hours of 300 kW.
+  expect(await screen.findByText('4,275 kWh was expected by now')).toBeInTheDocument()
+})
+
+test('the overview works while the timeline is unavailable', async () => {
+  serve({ '/summary': summary(), '/factory/day': () => new Response('', { status: 500 }) })
+  open('/')
+  expect(await screen.findByRole('link', { name: /Pelletizer 1/ })).toBeInTheDocument()
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 })

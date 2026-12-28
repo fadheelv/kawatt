@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AlertList } from '../components/AlertList'
 import { PowerChart } from '../components/PowerChart'
+import { PowerGauge } from '../components/PowerGauge'
 import { SimulatedLabel } from '../components/SimulatedLabel'
 import { StateNotice } from '../components/StateNotice'
 import { StatusBadge } from '../components/StatusBadge'
@@ -15,6 +16,7 @@ import {
   type Point,
   type Range,
 } from '../lib/api'
+import { machineColor } from '../lib/day'
 import { formatDay, formatKw, formatKwh, formatNumber, formatPercent } from '../lib/format'
 import { NotFound } from './NotFound'
 
@@ -58,31 +60,49 @@ export function Machine() {
   const forecast = forecasts.data?.items.find((f) => f.machine === slug)
   const waiting = summary.data?.state === 'waiting'
   const recent = alerts.data?.pages[0]?.items ?? []
+  const color = machineColor(slug)
+  const limit = series.data?.points.findLast((p) => p.upper_kw !== null)?.upper_kw ?? null
   return (
     <>
       <StateNotice summary={summary.data} failed={series.isError || summary.isError} />
-      <div className="rounded-md bg-panel p-5 sm:p-7">
-        <Link to="/" className="text-sm underline underline-offset-4">
+      <nav aria-label="Machines" className="mb-4 flex gap-x-5 gap-y-1 overflow-x-auto text-sm">
+        <Link to="/" className="py-1 whitespace-nowrap underline underline-offset-4">
           All machines
         </Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        {summary.data?.machines
+          .filter((m) => m.slug !== slug)
+          .map((m) => (
+            <Link
+              key={m.slug}
+              to={`/machines/${m.slug}`}
+              className="py-1 whitespace-nowrap text-ink-soft hover:text-ink hover:underline"
+            >
+              {m.name}
+            </Link>
+          ))}
+      </nav>
+
+      <div className="inside overflow-hidden rounded-lg">
+        <div className="grid gap-x-12 gap-y-6 p-5 sm:p-8 lg:grid-cols-[1fr_auto]">
           <div>
-            <h1 className="text-3xl font-bold">{series.data?.name ?? now?.name ?? 'Machine'}</h1>
+            <h1 className="text-3xl leading-tight font-extrabold sm:text-5xl">
+              {series.data?.name ?? now?.name ?? 'Machine'}
+            </h1>
             {now && !waiting && (
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <StatusBadge status={now.status} />
                 {now.scenario && <SimulatedLabel />}
               </span>
             )}
           </div>
-          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+          <dl className="flex flex-wrap gap-x-12 gap-y-4">
             <div>
-              <dt className="text-sm">Power now</dt>
-              <dd className="text-2xl font-bold">{formatKw(now?.kw ?? null)}</dd>
+              <dt className="text-sm text-ink-soft">Power now</dt>
+              <dd className="wider text-3xl font-extrabold">{formatKw(now?.kw ?? null)}</dd>
             </div>
             <div>
-              <dt className="text-sm">Expected tomorrow</dt>
-              <dd className="text-2xl font-bold">{formatKwh(forecast?.kwh ?? null)}</dd>
+              <dt className="text-sm text-ink-soft">Expected tomorrow</dt>
+              <dd className="wider text-3xl font-extrabold">{formatKwh(forecast?.kwh ?? null)}</dd>
               {forecast && forecast.low !== null && forecast.high !== null && (
                 <dd className="text-sm text-ink-soft">
                   {`Likely ${formatNumber(forecast.low)} to ${formatNumber(forecast.high)}`}
@@ -91,20 +111,38 @@ export function Machine() {
             </div>
           </dl>
         </div>
+        {now && now.kw !== null && now.usual_kw !== null && !waiting && (
+          <PowerGauge
+            kw={now.kw}
+            usual={now.usual_kw}
+            limit={limit}
+            color={
+              now.status === 'high_usage'
+                ? 'var(--color-high)'
+                : now.status === 'off_hours'
+                  ? 'var(--color-closed)'
+                  : color
+            }
+          />
+        )}
 
-        <section aria-labelledby="power" className="mt-9">
+        <section aria-labelledby="power" className="p-5 sm:p-8">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="power" className="text-xl font-bold">
+            <h2 id="power" className="text-lg font-bold">
               Power in kW, factory time
             </h2>
-            <div role="group" aria-label="Period" className="flex rounded border border-ink-soft">
+            <div
+              role="group"
+              aria-label="Period"
+              className="flex overflow-hidden rounded border border-cabinet-dark"
+            >
               {RANGES.map((range) => (
                 <button
                   key={range.key}
                   type="button"
                   aria-pressed={period.key === range.key}
                   onClick={() => setPeriod(range)}
-                  className="cursor-pointer px-3 py-1.5 text-sm font-medium hover:bg-white aria-pressed:bg-ink aria-pressed:text-panel"
+                  className="cursor-pointer px-3 py-1.5 text-sm font-medium hover:bg-raised focus-visible:-outline-offset-2 aria-pressed:bg-ink aria-pressed:text-panel"
                 >
                   {range.label}
                 </button>
@@ -114,7 +152,7 @@ export function Machine() {
           {series.data ? (
             series.data.points.length > 0 && !(waiting && period.key === '48h') ? (
               <>
-                <PowerChart points={series.data.points} ticks={period.ticks} />
+                <PowerChart points={series.data.points} ticks={period.ticks} color={color} />
                 {reachesGap(series.data.points) && (
                   <p className="mt-2 text-sm text-ink-soft">
                     The sensors recorded nothing from 24 February to 25 March.
@@ -128,9 +166,11 @@ export function Machine() {
             <p className="py-16 text-center text-ink-soft">Loading…</p>
           )}
         </section>
+      </div>
 
-        <section aria-labelledby="recent" className="mt-10">
-          <h2 id="recent" className="text-xl font-bold">
+      <div className="mt-4 grid gap-x-12 gap-y-10 rounded-lg bg-panel p-5 sm:p-8 lg:grid-cols-2">
+        <section aria-labelledby="recent">
+          <h2 id="recent" className="text-lg font-bold">
             Recent alerts
           </h2>
           {recent.length > 0 ? (
@@ -146,18 +186,18 @@ export function Machine() {
         </section>
 
         {!waiting && series.data && series.data.daily.length > 0 && (
-          <EnergyByDay days={series.data.daily} />
+          <EnergyByDay days={series.data.daily} color={color} />
         )}
       </div>
     </>
   )
 }
 
-function EnergyByDay({ days }: { days: DayTotal[] }) {
+function EnergyByDay({ days, color }: { days: DayTotal[]; color: string }) {
   const largest = Math.max(1, ...days.map((d) => d.kwh ?? 0))
   return (
-    <section aria-labelledby="days" className="mt-10">
-      <h2 id="days" className="text-xl font-bold">
+    <section aria-labelledby="days">
+      <h2 id="days" className="text-lg font-bold">
         Energy by day
       </h2>
       <table className="mt-3 w-full text-left">
@@ -166,7 +206,7 @@ function EnergyByDay({ days }: { days: DayTotal[] }) {
             <th scope="col" className="py-2 pr-4 font-medium">
               Day
             </th>
-            <th scope="col" className="hidden w-1/2 sm:table-cell">
+            <th scope="col" className="hidden w-1/3 sm:table-cell">
               <span className="sr-only">Share of the largest day</span>
             </th>
             <th scope="col" className="py-2 pr-4 text-right font-medium">
@@ -188,10 +228,10 @@ function EnergyByDay({ days }: { days: DayTotal[] }) {
                   </span>
                 )}
               </th>
-              <td className="hidden sm:table-cell" aria-hidden="true">
+              <td className="hidden pr-4 sm:table-cell" aria-hidden="true">
                 <div
-                  className="h-3 rounded-r bg-wire"
-                  style={{ width: `${((d.kwh ?? 0) / largest) * 100}%` }}
+                  className="h-3 rounded-r-sm"
+                  style={{ width: `${((d.kwh ?? 0) / largest) * 100}%`, background: color }}
                 />
               </td>
               <td className="py-2 pr-4 text-right font-semibold whitespace-nowrap">

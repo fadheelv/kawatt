@@ -1,144 +1,120 @@
-import { Link } from 'react-router'
-import { SimulatedLabel } from '../components/SimulatedLabel'
+import { Cabinet } from '../components/Cabinet'
+import { OpenAlert } from '../components/OpenAlert'
 import { StateNotice } from '../components/StateNotice'
-import { StatusBadge } from '../components/StatusBadge'
-import { Wire } from '../components/Wire'
-import { useSummary, type MachineNow, type Summary } from '../lib/api'
-import {
-  formatCost,
-  formatFactoryTime,
-  formatKw,
-  formatKwh,
-  formatNumber,
-  formatPercent,
-  formatRupiah,
-} from '../lib/format'
+import { useFactoryDay, useSummary, type Estimate, type FactoryDay, type Summary } from '../lib/api'
+import { expectedSoFar, machineColor } from '../lib/day'
+import { formatCost, formatKwh, formatNumber, formatPercent, formatRupiah } from '../lib/format'
 
 export function Overview() {
   const { data, isError } = useSummary()
+  const day = useFactoryDay().data
   return (
     <>
       <StateNotice summary={data} failed={isError} />
       {!data && !isError && <p>Loading…</p>}
       {data?.state === 'waiting' && (
-        <div className="rounded-md bg-panel p-6 sm:p-8">
+        <div className="inside rounded-lg p-6 sm:p-8">
           <h1 className="text-2xl font-bold">Waiting for data</h1>
           <p className="mt-2">A new replay is starting. The first readings arrive in seconds.</p>
         </div>
       )}
       {data && data.state !== 'waiting' && (
-        <div className="grid overflow-hidden rounded-md bg-panel md:grid-cols-[17rem_1fr]">
-          <Supply summary={data} />
-          <Branches machines={data.machines} />
-        </div>
+        <>
+          <OpenAlert names={new Map(data.machines.map((m) => [m.slug, m.name]))} />
+          <Cabinet summary={data} day={day} />
+          <div className="mt-4 grid gap-x-12 gap-y-10 rounded-lg bg-panel p-5 sm:p-8 lg:grid-cols-[3fr_2fr]">
+            <UsedToday summary={data} day={day} />
+            <Tomorrow estimate={data.tomorrow} />
+          </div>
+        </>
       )}
     </>
   )
 }
 
-function Supply({ summary }: { summary: Summary }) {
-  const { today, tomorrow, tariff_idr_per_kwh: tariff } = summary
-  const powers = summary.machines.map((m) => m.kw)
-  const complete = powers.every((kw) => kw !== null)
-  const total = complete ? powers.reduce<number>((sum, kw) => sum + (kw ?? 0), 0) : null
+function UsedToday({ summary, day }: { summary: Summary; day?: FactoryDay }) {
+  const { today, tariff_idr_per_kwh: tariff, factory_time: time } = summary
+  const expected = day && time ? expectedSoFar(day, Date.parse(time)) : null
   return (
-    <section className="flex flex-col gap-6 p-5 sm:p-7">
-      <div>
-        <h1 className="text-xl font-bold">Factory power</h1>
-        {summary.factory_time && (
-          <p className="text-sm text-ink-soft">
-            <time dateTime={summary.factory_time}>{formatFactoryTime(summary.factory_time)}</time>{' '}
-            factory time
-          </p>
+    <section>
+      <h2 className="text-lg font-bold">Used today</h2>
+      <p className="wider mt-1 text-4xl font-extrabold">{formatKwh(today.kwh)}</p>
+      <div className="mt-2 flex flex-wrap gap-x-6 text-sm text-ink-soft">
+        {expected !== null && <p>{`${formatKwh(expected)} was expected by now`}</p>}
+        <p>{`${formatPercent(today.completeness)} of today's data received`}</p>
+        {today.scenario && <p className="font-semibold text-closed">Includes simulated energy</p>}
+        {tariff !== null && today.kwh !== null && (
+          <p>{`About ${formatCost(today.kwh, tariff)} at ${formatRupiah(tariff)} per kWh`}</p>
         )}
-        <p className="wide mt-3 text-5xl font-extrabold tracking-tight">{formatKw(total)}</p>
-        {summary.machines.some((m) => m.scenario) && (
-          <p className="text-sm font-semibold text-closed">Includes simulated power</p>
-        )}
-        <p className="mt-1 text-sm text-ink-soft">Estimated 3-phase total of six machines</p>
       </div>
-      <dl className="grid grid-cols-2 gap-5 md:grid-cols-1">
-        <div>
-          <dt className="text-sm">Used today</dt>
-          <dd className="text-2xl font-bold">{formatKwh(today.kwh)}</dd>
-          <dd className="text-sm text-ink-soft">
-            {`${formatPercent(today.completeness)} of today's data received`}
-          </dd>
-          {today.scenario && (
-            <dd className="text-sm font-semibold text-closed">Includes simulated energy</dd>
-          )}
-          {tariff !== null && today.kwh !== null && (
-            <dd className="text-sm text-ink-soft">
-              {`About ${formatCost(today.kwh, tariff)} at ${formatRupiah(tariff)} per kWh`}
-            </dd>
-          )}
-        </div>
-        <div>
-          <dt className="text-sm">Expected tomorrow</dt>
-          <dd className="text-2xl font-bold">{formatKwh(tomorrow?.kwh ?? null)}</dd>
-          <dd className="text-sm text-ink-soft">
-            {!tomorrow
-              ? 'Not enough data yet'
-              : tomorrow.low === null || tomorrow.high === null
-                ? 'Estimate'
-                : `Likely between ${formatNumber(tomorrow.low)} and ${formatNumber(tomorrow.high)} kWh`}
-          </dd>
-        </div>
-      </dl>
-      <p>
-        {summary.open_alerts > 0 ? (
-          <Link to="/alerts" className="font-semibold text-high underline underline-offset-4">
-            {`${summary.open_alerts} open ${summary.open_alerts === 1 ? 'alert' : 'alerts'}`}
-          </Link>
-        ) : (
-          <Link to="/alerts" className="underline underline-offset-4">
-            No open alerts
-          </Link>
-        )}
+      {day && day.machines.length > 0 && <ByMachine day={day} />}
+    </section>
+  )
+}
+
+function ByMachine({ day }: { day: FactoryDay }) {
+  const total = day.machines.reduce((sum, m) => sum + (m.today_kwh ?? 0), 0)
+  const largest = Math.max(1, ...day.machines.map((m) => m.today_kwh ?? 0))
+  const share = (kwh: number | null) => (total > 0 && kwh !== null ? kwh / total : 0)
+  return (
+    <ul aria-label="Energy used today by machine" className="mt-6 space-y-2.5">
+      {day.machines.map(({ slug, name, today_kwh: kwh }) => (
+        <li
+          key={slug}
+          className="grid grid-cols-[1fr_5.5rem_2.75rem] items-center gap-x-3 sm:grid-cols-[12.5rem_1fr_5.5rem_2.75rem]"
+        >
+          <span>{name}</span>
+          <span
+            className="order-last col-span-3 mt-1 h-2 sm:order-none sm:col-span-1 sm:mt-0 sm:h-4"
+            aria-hidden="true"
+          >
+            <span
+              className="block h-full min-w-0.5 rounded-r-sm"
+              style={{ width: `${((kwh ?? 0) / largest) * 100}%`, background: machineColor(slug) }}
+            />
+          </span>
+          <span className="text-right font-semibold whitespace-nowrap">{formatKwh(kwh)}</span>
+          <span className="text-right text-sm text-ink-soft">{formatPercent(share(kwh))}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Tomorrow({ estimate }: { estimate: Estimate | null }) {
+  const range =
+    estimate && estimate.low !== null && estimate.high !== null
+      ? { low: estimate.low, high: estimate.high }
+      : null
+  return (
+    <section>
+      <h2 className="text-lg font-bold">Expected tomorrow</h2>
+      <p className="wider mt-1 text-4xl font-extrabold">{formatKwh(estimate?.kwh ?? null)}</p>
+      <p className="mt-2 text-sm text-ink-soft">
+        {!estimate
+          ? 'Not enough data yet'
+          : range
+            ? `Likely between ${formatNumber(range.low)} and ${formatNumber(range.high)} kWh`
+            : 'Estimate'}
+      </p>
+      {estimate && range && <RangeBar kwh={estimate.kwh} {...range} />}
+      <p className="mt-6 max-w-prose text-sm text-ink-soft">
+        The average for the same weekday and hour in earlier weeks.
       </p>
     </section>
   )
 }
 
-function Branches({ machines }: { machines: MachineNow[] }) {
-  const largestKw = Math.max(1, ...machines.map((m) => m.kw ?? 0))
+function RangeBar({ kwh, low, high }: { kwh: number; low: number; high: number }) {
+  const end = high * 1.08
+  const at = (value: number) => `${(value / end) * 100}%`
   return (
-    <section aria-labelledby="machines" className="pb-5 pl-5 sm:pl-7 md:pt-7 md:pl-0">
-      <h2 id="machines" className="sr-only">
-        Machines
-      </h2>
-      <ul className="border-l-[10px] border-wire">
-        {machines.map((machine) => (
-          <li key={machine.slug}>
-            <Link
-              to={`/machines/${machine.slug}`}
-              className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-x-3 py-3 pr-5 hover:bg-white sm:grid-cols-[8rem_1fr_auto] sm:gap-x-5 sm:py-4 sm:pr-7"
-            >
-              <Wire machine={machine} largestKw={largestKw} />
-              <span>
-                <span className="block text-lg leading-tight font-semibold">{machine.name}</span>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <StatusBadge status={machine.status} />
-                  {machine.scenario && <SimulatedLabel />}
-                </span>
-              </span>
-              <span className="text-right">
-                <span className="block text-lg leading-tight font-bold whitespace-nowrap">
-                  {formatKw(machine.kw)}
-                </span>
-                {machine.usual_kw !== null && (
-                  <span className="text-sm whitespace-nowrap text-ink-soft">
-                    {`usually ${formatNumber(machine.usual_kw)}`}
-                  </span>
-                )}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 pr-5 text-sm text-ink-soft md:pl-5">
-        Thicker wires carry more power. “Usually” is the median while the machine runs.
-      </p>
-    </section>
+    <div className="relative mt-8 h-4 border-b border-cabinet-dark" aria-hidden="true">
+      <span
+        className="absolute inset-y-0 bg-cabinet-dark"
+        style={{ left: at(low), width: at(high - low) }}
+      />
+      <span className="absolute -top-2 -bottom-2 w-1 bg-ink" style={{ left: at(kwh) }} />
+    </div>
   )
 }

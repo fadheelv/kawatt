@@ -25,6 +25,8 @@ const files = {
   summary,
   alerts: await get('/alerts?limit=100'),
   forecasts: await get('/forecasts'),
+  day: await get('/factory/day'),
+  stats: await get('/stats'),
 }
 await Promise.all(
   summary.machines.map(async ({ slug }) => {
