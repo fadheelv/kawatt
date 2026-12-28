@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AlertList } from '../components/AlertList'
 import { PowerChart } from '../components/PowerChart'
+import { SimulatedLabel } from '../components/SimulatedLabel'
 import { StateNotice } from '../components/StateNotice'
 import { StatusBadge } from '../components/StatusBadge'
 import {
@@ -55,7 +56,7 @@ export function Machine() {
   }
   const now = summary.data?.machines.find((m) => m.slug === slug)
   const forecast = forecasts.data?.items.find((f) => f.machine === slug)
-  const waiting = !summary.data || summary.data.state === 'waiting'
+  const waiting = summary.data?.state === 'waiting'
   const recent = alerts.data?.pages[0]?.items ?? []
   return (
     <>
@@ -67,7 +68,12 @@ export function Machine() {
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
           <div>
             <h1 className="text-3xl font-bold">{series.data?.name ?? now?.name ?? 'Machine'}</h1>
-            {now && !waiting && <StatusBadge status={now.status} />}
+            {now && !waiting && (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <StatusBadge status={now.status} />
+                {now.scenario && <SimulatedLabel />}
+              </span>
+            )}
           </div>
           <dl className="flex flex-wrap gap-x-10 gap-y-3">
             <div>
@@ -106,7 +112,7 @@ export function Machine() {
             </div>
           </div>
           {series.data ? (
-            series.data.points.length > 0 ? (
+            series.data.points.length > 0 && !(waiting && period.key === '48h') ? (
               <>
                 <PowerChart points={series.data.points} ticks={period.ticks} />
                 {reachesGap(series.data.points) && (
@@ -139,7 +145,9 @@ export function Machine() {
           )}
         </section>
 
-        {series.data && series.data.daily.length > 0 && <EnergyByDay days={series.data.daily} />}
+        {!waiting && series.data && series.data.daily.length > 0 && (
+          <EnergyByDay days={series.data.daily} />
+        )}
       </div>
     </>
   )
@@ -174,6 +182,11 @@ function EnergyByDay({ days }: { days: DayTotal[] }) {
             <tr key={d.day} className="border-t border-cabinet">
               <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">
                 {formatDay(d.day)}
+                {d.scenario && (
+                  <span className="block text-sm font-semibold whitespace-normal text-closed">
+                    Includes simulated energy
+                  </span>
+                )}
               </th>
               <td className="hidden sm:table-cell" aria-hidden="true">
                 <div

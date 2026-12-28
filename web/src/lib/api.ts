@@ -18,13 +18,15 @@ export interface MachineNow {
   status: Status
   kw: number | null
   usual_kw: number | null
+  /** The power or an open alert is simulated. */
+  scenario: boolean
 }
 
 export interface Summary {
   state: 'waiting' | 'running' | 'stopped'
   factory_time: string | null
   last_ingest_at: string | null
-  today: { kwh: number | null; completeness: number }
+  today: { kwh: number | null; completeness: number; scenario: boolean }
   tomorrow: Estimate | null
   tariff_idr_per_kwh: number | null
   open_alerts: number
@@ -43,6 +45,7 @@ export interface DayTotal {
   day: string
   kwh: number | null
   completeness: number
+  scenario: boolean
 }
 
 export interface Series {

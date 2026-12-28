@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from replayer.main import END, START, batches, load_readings, replay
 from replayer.scenarios import apply_scenarios
 from sqlalchemy import func, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from kawatt.db import get_session
+from kawatt.db import get_sessions
 from kawatt.domain.energy import compute_slot, slot_start
 from kawatt.main import create_app
 from kawatt.models import Alert, EnergySlot, Machine, ReplayRun
@@ -30,12 +30,8 @@ def demo_batches():
 
 @pytest.fixture(scope="module")
 def replayed(engine, settings_for_module):
-    def own_session():
-        with Session(engine) as s:
-            yield s
-
     app = create_app(settings_for_module)
-    app.dependency_overrides[get_session] = own_session
+    app.dependency_overrides[get_sessions] = lambda: sessionmaker(engine)
     try:
         with Session(engine) as s:
             seed(s, DATA_DIR)

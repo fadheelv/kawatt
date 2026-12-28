@@ -1,8 +1,7 @@
-from collections.abc import Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from kawatt.config import get_settings
 
@@ -24,6 +23,10 @@ def get_engine() -> Engine:
     return make_engine(get_settings().database_url)
 
 
-def get_session() -> Iterator[Session]:
-    with Session(get_engine()) as session:
-        yield session
+def get_sessions() -> sessionmaker[Session]:
+    """Endpoints open and close the session themselves, on one worker thread.
+
+    A dependency that yields a session closes it in a second worker thread. When all threads
+    wait for a connection, none is left to give one back, and every request hangs.
+    """
+    return sessionmaker(get_engine())

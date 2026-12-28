@@ -16,8 +16,8 @@ export function series(changes: Partial<Series> = {}): Series {
     name: 'Pelletizer 1',
     points: points([60, 61, 62]),
     daily: [
-      { day: '2018-03-27', kwh: 4100, completeness: 1 },
-      { day: '2018-03-28', kwh: null, completeness: 0 },
+      { day: '2018-03-27', kwh: 4100, completeness: 1, scenario: false },
+      { day: '2018-03-28', kwh: null, completeness: 0, scenario: false },
     ],
     ...changes,
   }

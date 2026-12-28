@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -7,11 +8,11 @@ import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, make_url, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
 from kawatt.config import Settings
-from kawatt.db import get_session, make_engine
+from kawatt.db import get_sessions, make_engine
 from kawatt.main import create_app
 from kawatt.models import Machine
 
@@ -102,10 +103,31 @@ def make_settings() -> Settings:
     )
 
 
+class SharedSession:
+    """Stands in for a sessionmaker and always hands out the session of the test."""
+
+    def __init__(self, session: Session):
+        self._session = session
+
+    @contextmanager
+    def __call__(self) -> Iterator[Session]:
+        yield self._session
+
+    @contextmanager
+    def begin(self) -> Iterator[Session]:
+        try:
+            yield self._session
+        except Exception:
+            self._session.rollback()
+            raise
+        self._session.commit()
+
+
 @pytest.fixture
 def client(session: Session, machines) -> Iterator[TestClient]:
     app = create_app(make_settings())
-    app.dependency_overrides[get_session] = lambda: session
+    # Same outer transaction as the session fixture, so tests see what requests commit.
+    app.dependency_overrides[get_sessions] = lambda: SharedSession(session)
     with TestClient(app, headers={"X-API-Key": API_KEY}) as c:
         yield c
 
@@ -113,13 +135,8 @@ def client(session: Session, machines) -> Iterator[TestClient]:
 @pytest.fixture
 def committing_client(engine: Engine) -> Iterator[TestClient]:
     """A client with one database session per request, for tests that need real commits."""
-
-    def own_session() -> Iterator[Session]:
-        with Session(engine) as s:
-            yield s
-
     app = create_app(make_settings())
-    app.dependency_overrides[get_session] = own_session
+    app.dependency_overrides[get_sessions] = lambda: sessionmaker(engine)
     try:
         with Session(engine) as s:
             s.add_all(make_machines().values())

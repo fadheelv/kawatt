@@ -44,6 +44,39 @@ test('simulated periods are labelled in the chart', async () => {
   expect(await screen.findByText('Simulated scenario')).toBeInTheDocument()
 })
 
+test('simulated power now and simulated days are labelled', async () => {
+  const [first, ...rest] = summary().machines
+  const daily = [
+    { day: '2018-03-27', kwh: 4100, completeness: 1, scenario: true },
+    { day: '2018-03-28', kwh: 3000, completeness: 1, scenario: false },
+  ]
+  serve(
+    routes({
+      '/summary': summary({ machines: [{ ...first!, scenario: true }, ...rest] }),
+      [`${PATH}/series`]: series({ daily }),
+    }),
+  )
+  open(PATH)
+  expect(await screen.findByText('Simulated scenario')).toBeInTheDocument()
+  expect((await screen.findByText('Tue 27 Mar')).closest('tr')).toHaveTextContent(
+    'Includes simulated energy',
+  )
+  expect(screen.getByText('Wed 28 Mar').closest('tr')).not.toHaveTextContent('simulated')
+})
+
+test('a new replay says it is waiting for data', async () => {
+  serve(
+    routes({
+      '/summary': summary({ state: 'waiting' }),
+      [`${PATH}/series`]: series({ points: points([null, null]) }),
+    }),
+  )
+  open(PATH)
+  expect(await screen.findByText('Waiting for data')).toBeInTheDocument()
+  expect(screen.queryByText('No readings in this period')).not.toBeInTheDocument()
+  expect(screen.queryByText('Energy by day')).not.toBeInTheDocument()
+})
+
 test('a machine without a high-usage rule shows no alert limit', async () => {
   const flat = points([3, 3, 3]).map((p) => ({ ...p, upper_kw: null }))
   serve(routes({ [`${PATH}/series`]: series({ points: flat }) }))
@@ -91,6 +124,7 @@ test('shows recent alerts for this machine only', async () => {
   const urls = serve(routes({ '/alerts': { items: [alert()], next_cursor: null } }))
   open(PATH)
   expect(await screen.findByText(/30% above the usual/)).toBeInTheDocument()
+  expect(screen.getByText('Times are factory time (Brazil).')).toBeInTheDocument()
   const asked = urls.find((u) => u.pathname === '/alerts')!
   expect(asked.searchParams.get('machine')).toBe('pelletizer-1')
 })

@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 
 from kawatt.models import EnergySlot, Forecast, ReplayRun
 
@@ -67,3 +67,15 @@ def test_restarted_run_overwrites_not_duplicates(client, session, machines, hist
 def test_no_history_means_no_forecast(client, session, run, batch):
     assert client.post("/ingest", json=batch(run)).status_code == 200
     assert session.scalars(select(Forecast)).all() == []
+
+
+def test_simulated_energy_does_not_change_the_forecast(client, session, machines, history, batch):
+    last_thursday = datetime(2018, 3, 22, 12, tzinfo=UTC)
+    session.execute(
+        update(EnergySlot)
+        .where(EnergySlot.ts >= last_thursday, EnergySlot.ts < last_thursday + SLOT * 8)
+        .values(scenario=True, kwh=100.0)
+    )
+    session.commit()
+    client.post("/ingest", json=batch(begin(client)))
+    assert forecasts(session, date(2018, 3, 29))[None] == pytest.approx(6 * 720)

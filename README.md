@@ -34,20 +34,22 @@ Things I paid attention to:
 - **Sending a batch twice changes nothing.** The full replay test sends every batch twice and compares the energy with the recording.
 - **Late data is accepted.** It corrects the energy of the slot it belongs to.
 - **Missing data is not zero.** Gaps stay visible, and totals show how much data they are based on.
+- **Simulated data is labelled.** Alerts, power and energy that contain it say so, and the forecast leaves it out.
+- **Many visitors at once.** Requests wait for a free database connection without blocking each other, and a test covers it.
 - **Time zones.** Everything is stored in UTC. Days and closing hours follow the factory's clock, including the repeated hour when daylight saving ended.
 
 ## Results
 
 All numbers come from [`analysis/reports`](analysis/reports), which the scripts in [`analysis`](analysis) produce.
 
-**High-usage alerts.** Extra power was added to real two-hour periods from 26 March to 3 April 2018. The table shows how many raised an alert.
+**High-usage alerts.** Extra power was added to real two-hour periods, from 26 March to 3 April 2018, in which the machine kept running. The table shows how many raised an alert. Shorter runs were not tested.
 
-| Machine | 20% more | 30% more | 50% more |
-|---|---:|---:|---:|
-| Pelletizer 1 | 93.5% | 97.0% | 100.0% |
-| Pelletizer 2 | 46.0% | 89.5% | 97.0% |
-| Exhaust Fan 1 | 100.0% | 100.0% | 100.0% |
-| Exhaust Fan 2 | 100.0% | 100.0% | 100.0% |
+| Machine | No extra | 20% more | 30% more | 50% more |
+|---|---:|---:|---:|---:|
+| Pelletizer 1 | 0.0% | 93.5% | 97.0% | 100.0% |
+| Pelletizer 2 | 0.0% | 46.0% | 89.5% | 97.0% |
+| Exhaust Fan 1 | 4.5% | 100.0% | 100.0% | 100.0% |
+| Exhaust Fan 2 | 3.5% | 100.0% | 100.0% | 100.0% |
 
 Each fan also had two high-usage events in that period that were not added. Their cause is unknown. The rule is off for the two contactors, where it missed most increases of 30%.
 
@@ -59,7 +61,7 @@ Each fan also had two high-usage events in that period that were not added. Thei
 | Average for the weekday and hour (used) | 28.4% | 21.6% |
 | Gradient boosting | 33.9% | 18.5% |
 
-The average is used because it is easy to explain and has the lowest hourly error, although gradient boosting is better at daily totals. The range shown should contain 80% of days. It contained 94% of 17 test days, so it is wider than needed.
+The average is used because it is easy to explain and has the lowest hourly error, although gradient boosting is better at daily totals. The range shown should contain 80% of days. It contained 16 of 17 test days, which are too few to judge it.
 
 ## Limits
 
@@ -67,7 +69,7 @@ The average is used because it is easy to explain and has the lowest hourly erro
 - Readings cover about 40% of the period, and nothing was recorded from 24 February to 25 March.
 - The dataset has no fault labels, so an alert means unusual power, not a broken machine.
 - I explored the alert rule on the whole dataset before choosing it, and the tested periods overlap. The results above are therefore not a fully independent test.
-- The forecast doesn't know about holidays.
+- The forecast doesn't know about holidays. It was far too high on Good Friday, 30 March.
 
 ## Development
 
@@ -84,7 +86,7 @@ docker compose up -d --wait db
 
 With the full stack running, `npm run e2e` in `web/` checks the pages in a browser. It needs `npx playwright install chromium` once.
 
-To rebuild the data files and reports from the raw dataset, follow [analysis/README.md](analysis/README.md).
+To rebuild the data files and reports from the raw dataset, use the one command in [analysis/README.md](analysis/README.md).
 
 ## Data
 

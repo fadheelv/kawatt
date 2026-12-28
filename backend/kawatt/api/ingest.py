@@ -2,10 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from kawatt.auth import require_api_key
-from kawatt.db import get_session
+from kawatt.db import get_sessions
 from kawatt.services.ingest import (
     IngestBatch,
     InvalidBatch,
@@ -16,6 +16,7 @@ from kawatt.services.ingest import (
 )
 
 router = APIRouter(dependencies=[Depends(require_api_key)], tags=["ingest"])
+Sessions = Annotated[sessionmaker[Session], Depends(get_sessions)]
 MAX_READINGS = 500
 
 
@@ -53,26 +54,22 @@ class IngestResponse(BaseModel):
 
 
 @router.post("/runs", status_code=201)
-def create_run(body: RunRequest, session: Annotated[Session, Depends(get_session)]) -> RunResponse:
-    run_id = start_run(session, body.start)
-    session.commit()
+def create_run(body: RunRequest, sessions: Sessions) -> RunResponse:
+    with sessions.begin() as session:
+        run_id = start_run(session, body.start)
     return RunResponse(run_id=run_id)
 
 
 @router.post("/ingest")
-def ingest(
-    body: IngestRequest, session: Annotated[Session, Depends(get_session)]
-) -> IngestResponse:
+def ingest(body: IngestRequest, sessions: Sessions) -> IngestResponse:
     readings = [ReadingIn(r.machine, r.ts, r.power_w, r.scenario) for r in body.readings]
     try:
-        result = ingest_batch(session, IngestBatch(body.run_id, body.clock, readings))
+        with sessions.begin() as session:
+            result = ingest_batch(session, IngestBatch(body.run_id, body.clock, readings))
     except RunNotActive:
-        session.rollback()
         raise HTTPException(409, "This run is no longer active. Start a new one.") from None
     except InvalidBatch as error:
-        session.rollback()
         raise HTTPException(422, str(error)) from None
-    session.commit()
     return IngestResponse(
         inserted=result.inserted, duplicates=result.duplicates, clock=result.clock
     )

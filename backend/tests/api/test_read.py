@@ -1,11 +1,12 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, update
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine, event, update
+from sqlalchemy.orm import sessionmaker
 
-from kawatt.db import get_session, make_engine
+from kawatt.db import get_sessions, make_engine
 from kawatt.main import create_app
 from kawatt.models import Alert, Forecast, ReplayRun
 
@@ -35,7 +36,7 @@ def test_before_any_run_everything_is_empty_not_an_error(client):
 def test_new_run_is_waiting_with_null_values(client, run):
     body = get(client, "/summary")
     assert body["state"] == "waiting"
-    assert body["today"] == {"kwh": None, "completeness": 0.0}
+    assert body["today"] == {"kwh": None, "completeness": 0.0, "scenario": False}
     assert body["tomorrow"] is None
     assert [m["kw"] for m in body["machines"]] == [None] * 6
 
@@ -54,6 +55,44 @@ def test_power_is_three_phase_total(client, run, batch):
     send(client, batch, run)
     assert get(client, "/summary")["machines"][0]["kw"] == 60.0
     assert get(client, "/machines/pelletizer-1/series")["points"][-1]["kw"] == 60.0
+
+
+def simulate(body, slug):
+    for reading in body["readings"]:
+        reading["scenario"] = reading["machine"] == slug
+    return body
+
+
+def test_simulated_power_and_energy_are_marked(client, run, batch):
+    body = simulate(batch(run), "pelletizer-1")
+    assert client.post("/ingest", json=body).status_code == 200
+    now = get(client, "/summary")
+    assert [m["slug"] for m in now["machines"] if m["scenario"]] == ["pelletizer-1"]
+    assert now["today"]["scenario"] is True
+    assert get(client, "/machines/pelletizer-1/series")["daily"][-1]["scenario"] is True
+    assert get(client, "/machines/pelletizer-2/series")["daily"][-1]["scenario"] is False
+
+    # Power is real again in the next slot, but the total still contains simulated energy.
+    send(client, batch, run, start=START + SLOT)
+    now = get(client, "/summary")
+    assert [m["slug"] for m in now["machines"] if m["scenario"]] == []
+    assert now["today"]["scenario"] is True
+
+
+def test_open_simulated_alert_marks_its_machine(client, session, run, batch, machines):
+    send(client, batch, run)
+    session.add(
+        Alert(
+            run_id=run,
+            machine_id=machines["exhaust-fan-2"].id,
+            kind="off_hours",
+            opened_at=START,
+            scenario=True,
+        )
+    )
+    session.commit()
+    marked = [m["slug"] for m in get(client, "/summary")["machines"] if m["scenario"]]
+    assert marked == ["exhaust-fan-2"]
 
 
 def test_stopped_after_60_seconds(client, session, run, batch):
@@ -224,12 +263,7 @@ def test_health(client, run, batch):
 def test_health_503_without_database(settings):
     app = create_app(settings)
     broken = make_engine("postgresql://nobody@127.0.0.1:1/none")
-
-    def broken_session():
-        with Session(broken) as s:
-            yield s
-
-    app.dependency_overrides[get_session] = broken_session
+    app.dependency_overrides[get_sessions] = lambda: sessionmaker(broken)
     with TestClient(app) as c:
         r = c.get("/health")
     assert r.status_code == 503
@@ -252,3 +286,16 @@ def test_summary_query_count_does_not_grow_with_data(client, session, run, batch
     queries.clear()
     get(client, "/summary")
     assert len(queries) == small <= 8
+
+
+def test_more_visitors_than_connections_do_not_block_each_other(
+    committing_client, engine, monkeypatch, settings
+):
+    small = create_engine(engine.url, pool_size=2, max_overflow=0, pool_timeout=3)
+    monkeypatch.setattr("kawatt.db.get_engine", lambda: small)
+    with TestClient(create_app(settings)) as c, ThreadPoolExecutor(100) as visitors:
+        try:
+            answers = visitors.map(lambda _: c.get("/summary").status_code, range(200))
+            assert set(answers) == {200}
+        finally:
+            small.dispose()

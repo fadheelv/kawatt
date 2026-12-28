@@ -37,8 +37,8 @@ export function About() {
       </p>
       <p className="mt-3 max-w-prose">
         Two events are made up, so there is always something to see: Pelletizer 1 uses 30% more
-        power on 27 March, and Exhaust Fan 2 runs in the evening of 28 March. Both are marked
-        “Simulated scenario” everywhere.
+        power on 27 March, and Exhaust Fan 2 runs in the evening of 28 March. The app labels their
+        alerts, power and energy as simulated, and the forecast ignores them.
       </p>
 
       <Section title="Source">
@@ -66,7 +66,9 @@ export function About() {
           <li>
             The dataset has no fault labels. An alert means unusual power, not a broken machine.
           </li>
-          <li>Holidays are not part of the forecast, so it is too high on days such as Easter.</li>
+          <li>
+            The forecast doesn't know about holidays. It was far too high on Good Friday, 30 March.
+          </li>
         </ul>
       </Section>
 
@@ -78,22 +80,26 @@ export function About() {
           an alert too.
         </p>
         <p className="mt-3 max-w-prose">
-          To test the high usage rule, extra power was added to real two-hour periods. The table
-          shows how many of those periods from 26 March to 3 April raised an alert.
+          To test the high usage rule, extra power was added to real two-hour periods in which the
+          machine kept running. The table shows how many of those periods from 26 March to 3 April
+          raised an alert. Without extra power, an alert comes from something else in the recording.
         </p>
-        <Table head={['Machine', '20% more', '30% more', '50% more', 'Unexplained alerts']}>
+        <Table
+          head={['Machine', 'No extra', '20% more', '30% more', '50% more', 'Unexplained alerts']}
+        >
           {slugs.map((slug) => {
             const { rule_enabled, demo } = alerts[slug]
             return (
               <Row key={slug} name={NAMES[slug]}>
                 {rule_enabled
                   ? [
+                      percent(demo.detected['+0%']),
                       percent(demo.detected['+20%']),
                       percent(demo.detected['+30%']),
                       percent(demo.detected['+50%']),
                       String(demo.natural_events),
                     ]
-                  : ['Rule off', 'Rule off', 'Rule off', '–']}
+                  : ['Rule off', 'Rule off', 'Rule off', 'Rule off', '–']}
               </Row>
             )
           })}
@@ -117,7 +123,7 @@ export function About() {
           ))}
         </Table>
         <p className="mt-3 max-w-prose">
-          {`The likely range aims to contain 80% of days. It contained ${percent(factory.range_contained_actual)} of ${factory.range_days} test days, so it is wider than it needs to be.`}
+          {`The likely range aims to contain 80% of days. It contained ${Math.round(factory.range_contained_actual * factory.range_days)} of ${factory.range_days} test days, which are too few days to judge it.`}
         </p>
       </Section>
     </article>

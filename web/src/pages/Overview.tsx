@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { SimulatedLabel } from '../components/SimulatedLabel'
 import { StateNotice } from '../components/StateNotice'
 import { StatusBadge } from '../components/StatusBadge'
 import { Wire } from '../components/Wire'
@@ -51,6 +52,9 @@ function Supply({ summary }: { summary: Summary }) {
           </p>
         )}
         <p className="wide mt-3 text-5xl font-extrabold tracking-tight">{formatKw(total)}</p>
+        {summary.machines.some((m) => m.scenario) && (
+          <p className="text-sm font-semibold text-closed">Includes simulated power</p>
+        )}
         <p className="mt-1 text-sm text-ink-soft">Estimated 3-phase total of six machines</p>
       </div>
       <dl className="grid grid-cols-2 gap-5 md:grid-cols-1">
@@ -60,6 +64,9 @@ function Supply({ summary }: { summary: Summary }) {
           <dd className="text-sm text-ink-soft">
             {`${formatPercent(today.completeness)} of today's data received`}
           </dd>
+          {today.scenario && (
+            <dd className="text-sm font-semibold text-closed">Includes simulated energy</dd>
+          )}
           {tariff !== null && today.kwh !== null && (
             <dd className="text-sm text-ink-soft">
               {`About ${formatCost(today.kwh, tariff)} at ${formatRupiah(tariff)} per kWh`}
@@ -110,7 +117,10 @@ function Branches({ machines }: { machines: MachineNow[] }) {
               <Wire machine={machine} largestKw={largestKw} />
               <span>
                 <span className="block text-lg leading-tight font-semibold">{machine.name}</span>
-                <StatusBadge status={machine.status} />
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <StatusBadge status={machine.status} />
+                  {machine.scenario && <SimulatedLabel />}
+                </span>
               </span>
               <span className="text-right">
                 <span className="block text-lg leading-tight font-bold whitespace-nowrap">

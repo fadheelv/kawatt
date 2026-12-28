@@ -12,6 +12,7 @@ Status = Literal["offline", "off_hours", "high_usage", "off", "normal"]
 class Today(BaseModel):
     kwh: float | None
     completeness: float
+    scenario: bool = False  # contains simulated energy
 
 
 class Estimate(BaseModel):
@@ -26,6 +27,7 @@ class MachineNow(BaseModel):
     status: Status
     kw: float | None
     usual_kw: float | None
+    scenario: bool = False  # the power or an open alert is simulated
 
 
 class Summary(BaseModel):
@@ -51,6 +53,7 @@ class DayTotal(BaseModel):
     day: date
     kwh: float | None
     completeness: float
+    scenario: bool  # contains simulated energy
 
 
 class Series(BaseModel):

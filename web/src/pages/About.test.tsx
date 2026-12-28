@@ -27,13 +27,25 @@ test('About shows values from the report files', async () => {
   expect(boosting).toHaveTextContent(percent(forecast.series.factory.daily_error.gradient_boosting))
 })
 
+test('says how the tests were done and what they cannot show', async () => {
+  serve({})
+  open('/about')
+  expect(
+    await screen.findByText(/two-hour periods in which the machine kept running/),
+  ).toBeVisible()
+  const fan = screen.getByRole('rowheader', { name: 'Exhaust Fan 1' }).closest('tr')!
+  expect(fan).toHaveTextContent(percent(alerts['exhaust-fan-1'].demo.detected['+0%']))
+  expect(screen.getByText(/16 of 17 test days/)).toBeVisible()
+  expect(screen.getByText(/too few days/)).toBeVisible()
+})
+
 test('lists the limits', async () => {
   serve({})
   open('/about')
   expect(await screen.findByText(/one of three phases/)).toBeInTheDocument()
   expect(screen.getByText(/40% of the period/)).toBeInTheDocument()
   expect(screen.getByText(/no fault labels/)).toBeInTheDocument()
-  expect(screen.getByText(/Holidays/)).toBeInTheDocument()
+  expect(screen.getByText(/far too high on Good Friday/)).toBeInTheDocument()
 })
 
 test('report copies match the analysis output', () => {

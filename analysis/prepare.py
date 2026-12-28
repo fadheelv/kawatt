@@ -109,7 +109,10 @@ def write_json(data: object, path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--raw", type=Path, required=True)
-    raw = parser.parse_args().raw
+    prepare(parser.parse_args().raw)
+
+
+def prepare(raw: Path) -> None:
     with ProcessPoolExecutor(WORKERS) as pool:
         jobs = [pool.submit(process, raw / f"{m[0]}.csv", m[1]) for m in MACHINES]
         results = {slug: rest for slug, *rest in (job.result() for job in jobs)}

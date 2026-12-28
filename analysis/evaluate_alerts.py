@@ -13,7 +13,7 @@ from prepare import DEMO_START, ROOT, write_json
 STEP = timedelta(minutes=15)
 WINDOW = 8
 POSITIONS = 200
-INCREASES = (1.2, 1.3, 1.5)
+INCREASES = (1.0, 1.2, 1.3, 1.5)
 SEED = 20181228
 
 

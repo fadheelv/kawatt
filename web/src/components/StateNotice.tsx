@@ -5,7 +5,7 @@ export function StateNotice({ summary, failed }: { summary?: Summary; failed: bo
   let text: string | null = null
   if (failed) text = "Can't reach the server. Retrying…"
   else if (summary?.state === 'stopped' && summary.factory_time)
-    text = `Demo paused. Last data: ${formatFactoryTime(summary.factory_time)}`
+    text = `Demo paused. Last data: ${formatFactoryTime(summary.factory_time)} factory time`
   return (
     <div role="status">
       {text && (

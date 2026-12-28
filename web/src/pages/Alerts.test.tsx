@@ -16,6 +16,7 @@ test('shows when, where and why', async () => {
   expect(row).toHaveTextContent('Pelletizer 1')
   expect(row).toHaveTextContent('Wed 28 Mar, 14:15 to Wed 28 Mar, 15:45')
   expect(row).not.toHaveTextContent('Simulated scenario')
+  expect(screen.getByText('Times are factory time (Brazil).')).toBeInTheDocument()
 })
 
 test('open alert says it is still open', async () => {

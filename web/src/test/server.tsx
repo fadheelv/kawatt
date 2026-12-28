@@ -44,7 +44,7 @@ export function summary(changes: Partial<Summary> = {}): Summary {
     state: 'running',
     factory_time: '2018-03-28T14:15:00-03:00',
     last_ingest_at: '2026-12-28T08:15:19Z',
-    today: { kwh: 4210.4, completeness: 0.98 },
+    today: { kwh: 4210.4, completeness: 0.98, scenario: false },
     tomorrow: { kwh: 8122.1, low: 4363.2, high: 11033.9 },
     tariff_idr_per_kwh: null,
     open_alerts: 0,
@@ -54,6 +54,7 @@ export function summary(changes: Partial<Summary> = {}): Summary {
       status: 'normal',
       kw: 60,
       usual_kw: 58,
+      scenario: false,
     })),
     ...changes,
   }

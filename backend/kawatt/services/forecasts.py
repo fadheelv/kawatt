@@ -35,7 +35,7 @@ def refresh_forecasts(session: Session, run: ReplayRun, day: date) -> None:
 def _hourly_history(
     session: Session, run: ReplayRun, before: datetime
 ) -> dict[int | None, list[HourEnergy]]:
-    """Hourly energy by machine. The None key is the factory: hours known for every machine."""
+    """Measured hourly energy by machine. None is the factory: hours known for every machine."""
     rows = session.execute(
         select(EnergySlot.machine_id, EnergySlot.ts, EnergySlot.kwh)
         .join(ReplayRun)
@@ -43,6 +43,7 @@ def _hourly_history(
             (ReplayRun.kind == "history") | (ReplayRun.id == run.id),
             EnergySlot.ts < before,
             EnergySlot.kwh.is_not(None),
+            EnergySlot.scenario.is_(False),
         )
     )
     slots: dict[int, list[tuple[datetime, float]]] = defaultdict(list)

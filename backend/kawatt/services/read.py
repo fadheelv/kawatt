@@ -90,13 +90,19 @@ def summary(session: Session, tariff: float | None) -> Summary:
 
     today = to_factory(run.clock).date()
     midnight = factory_day_bounds(today)[0]
-    kwh, valid = session.execute(
-        select(func.sum(EnergySlot.kwh), func.count(EnergySlot.kwh)).where(
-            *finished, EnergySlot.ts >= midnight
-        )
+    kwh, valid, simulated = session.execute(
+        select(
+            func.sum(EnergySlot.kwh),
+            func.count(EnergySlot.kwh),
+            func.bool_or(EnergySlot.scenario),
+        ).where(*finished, EnergySlot.ts >= midnight)
     ).one()
     expected = (slot_start(run.clock) - midnight) // SLOT * len(machines)
-    result.today = Today(kwh=kwh, completeness=valid / expected if expected else 0.0)
+    result.today = Today(
+        kwh=kwh,
+        completeness=valid / expected if expected else 0.0,
+        scenario=bool(simulated),
+    )
 
     forecast = session.scalar(
         select(Forecast).where(
@@ -109,7 +115,7 @@ def summary(session: Session, tariff: float | None) -> Summary:
         result.tomorrow = Estimate(kwh=forecast.kwh, low=forecast.low, high=forecast.high)
 
     alerts = session.execute(
-        select(Alert.machine_id, Alert.kind).where(
+        select(Alert.machine_id, Alert.kind, Alert.scenario).where(
             Alert.run_id == run.id, Alert.closed_at.is_(None)
         )
     ).all()
@@ -122,7 +128,7 @@ def summary(session: Session, tariff: float | None) -> Summary:
 
 
 def _machine_now(machine, row, current_slot, alerts) -> MachineNow:
-    kinds = {kind for machine_id, kind in alerts if machine_id in (None, machine.id)}
+    kinds = {kind for machine_id, kind, _ in alerts if machine_id in (None, machine.id)}
     status = next((kind for kind in STATUS_PRIORITY if kind in kinds), None)
     if status is None:
         if row is None:
@@ -131,12 +137,14 @@ def _machine_now(machine, row, current_slot, alerts) -> MachineNow:
             running = is_running(row.avg_kw_phase, machine.on_threshold_kw)
             status = "normal" if running else "off"
     is_current = row is not None and row.ts == current_slot
+    simulated_alert = any(simulated and mid == machine.id for mid, _, simulated in alerts)
     return MachineNow(
         slug=machine.slug,
         name=machine.name,
         status=status,
         kw=_total(row.avg_kw_phase) if is_current else None,
         usual_kw=_total(row.baseline_kw) if row else None,
+        scenario=simulated_alert or (is_current and row.scenario),
     )
 
 
@@ -201,11 +209,13 @@ def _point(ts: datetime, row: EnergySlot | None) -> Point:
 def _day_total(day: date, by_time: dict[datetime, EnergySlot], now: datetime) -> DayTotal:
     start, end = factory_day_bounds(day)
     expected = (min(end, now) - start) // SLOT
-    known = [r.kwh for ts, r in by_time.items() if start <= ts < end and r.kwh is not None]
+    rows = [r for ts, r in by_time.items() if start <= ts < end and r.kwh is not None]
+    known = [r.kwh for r in rows]
     return DayTotal(
         day=day,
         kwh=sum(known) if known else None,
         completeness=len(known) / expected if expected else 0.0,
+        scenario=any(r.scenario for r in rows),
     )
 
 

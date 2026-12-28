@@ -31,6 +31,25 @@ test.each([
   expect(await screen.findAllByText(label)).toHaveLength(3)
 })
 
+test('simulated power and energy are labelled', async () => {
+  const [first, ...rest] = summary().machines
+  const today = { kwh: 4210.4, completeness: 0.98, scenario: true }
+  serve({ '/summary': summary({ today, machines: [{ ...first!, scenario: true }, ...rest] }) })
+  open('/')
+  const simulated = await screen.findByRole('link', { name: /Pelletizer 1/ })
+  expect(simulated).toHaveTextContent('Simulated scenario')
+  expect(screen.getByRole('link', { name: /Pelletizer 2/ })).not.toHaveTextContent('Simulated')
+  expect(screen.getAllByText('Includes simulated power')).toHaveLength(1)
+  expect(screen.getAllByText('Includes simulated energy')).toHaveLength(1)
+})
+
+test('real data carries no simulated label', async () => {
+  serve({ '/summary': summary() })
+  open('/')
+  await screen.findByText('4,210 kWh')
+  expect(screen.queryByText(/simulated/i)).not.toBeInTheDocument()
+})
+
 test('null power renders – and not 0', async () => {
   const [first, ...rest] = summary().machines
   serve({ '/summary': summary({ machines: [{ ...first!, kw: null }, ...rest] }) })
@@ -44,7 +63,7 @@ test('waiting state shows no totals', async () => {
   serve({
     '/summary': summary({
       state: 'waiting',
-      today: { kwh: null, completeness: 0 },
+      today: { kwh: null, completeness: 0, scenario: false },
       tomorrow: null,
     }),
   })
@@ -57,7 +76,9 @@ test('waiting state shows no totals', async () => {
 test('stopped state shows last data time', async () => {
   serve({ '/summary': summary({ state: 'stopped' }) })
   open('/')
-  expect(await screen.findByText('Demo paused. Last data: Wed 28 Mar, 14:15')).toBeInTheDocument()
+  expect(
+    await screen.findByText('Demo paused. Last data: Wed 28 Mar, 14:15 factory time'),
+  ).toBeInTheDocument()
   expect(screen.getByText('4,210 kWh')).toBeInTheDocument()
 })
 
