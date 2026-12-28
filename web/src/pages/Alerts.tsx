@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { AlertList } from '../components/AlertList'
+import { PageTitle, Section } from '../components/Page'
 import { StateNotice } from '../components/StateNotice'
 import { statusLabel } from '../components/StatusBadge'
-import { ApiError, useAlerts, useSummary, type AlertKind } from '../lib/api'
+import { ApiError, useAlerts, useSummary, type Alert, type AlertKind } from '../lib/api'
+import { formatFactoryTime } from '../lib/format'
 
 const KINDS: AlertKind[] = ['high_usage', 'off_hours', 'offline']
 
@@ -34,12 +36,13 @@ export function Alerts() {
         failed={summary.isError || (alerts.isError && !unknownMachine)}
       />
       <div>
-        <h1 className="text-3xl leading-tight font-semibold">Alerts</h1>
-        <p className="mt-2 max-w-prose text-ink-soft">
-          Every time a machine used far more power than usual, ran while the factory should be
-          closed, or went silent.
-        </p>
-        <div className="mt-6 flex flex-wrap items-end gap-4 border-b border-line pb-5">
+        <PageTitle title="Alerts">
+          <p>
+            Every time a machine used far more power than usual, ran while the factory should be
+            closed, or went silent.
+          </p>
+        </PageTitle>
+        <div className="mb-8 flex flex-wrap items-end gap-4">
           <Filter label="Machine" value={machine ?? ''} onChange={(v) => choose('machine', v)}>
             <option value="">All machines</option>
             {machines
@@ -74,13 +77,20 @@ export function Alerts() {
             {machine || kind ? 'No alerts match these filters' : 'No alerts in this replay yet'}
           </p>
         )}
-        {items && items.length > 0 && <AlertList alerts={items} names={names} />}
+        {items && items.length > 0 && (
+          <p className="mb-4 text-sm text-ink-soft">Times are factory time (Brazil).</p>
+        )}
+        {[...byDay(items ?? [])].map(([day, group]) => (
+          <Section key={day} title={day}>
+            <AlertList alerts={group} names={names} />
+          </Section>
+        ))}
         {alerts.hasNextPage && (
           <button
             type="button"
             disabled={alerts.isFetchingNextPage}
             onClick={() => alerts.fetchNextPage()}
-            className="mt-4 cursor-pointer border border-ink-soft px-4 py-2 font-medium hover:bg-shade"
+            className="mt-4 cursor-pointer rounded-md border border-ink-soft px-4 py-2 font-medium hover:bg-shade"
           >
             Show older alerts
           </button>
@@ -88,6 +98,15 @@ export function Alerts() {
       </div>
     </>
   )
+}
+
+function byDay(alerts: Alert[]): Map<string, Alert[]> {
+  const days = new Map<string, Alert[]>()
+  for (const alert of alerts) {
+    const day = formatFactoryTime(alert.opened_at).split(',')[0]!
+    days.set(day, [...(days.get(day) ?? []), alert])
+  }
+  return days
 }
 
 function Filter(props: {
@@ -102,7 +121,7 @@ function Filter(props: {
       <select
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
-        className="mt-1 block min-w-44 border border-line-dark bg-paper px-3 py-2 text-base"
+        className="mt-1 block min-w-44 rounded-md border border-line-dark bg-paper px-3 py-2 text-base"
       >
         {props.children}
       </select>

@@ -282,3 +282,36 @@ test('the chart shows the numbers of the chosen moment next to the cursor', asyn
   expect(readout).toHaveTextContent('Pelletizer 1250 kW')
   expect(readout).toHaveTextContent('Fans and contactors10 kW')
 })
+
+test('plays the last 24 hours and ends at the present', async () => {
+  serve({ '/summary': summary(), '/factory/day': factoryDay() })
+  open('/')
+  await userEvent.click(await screen.findByRole('button', { name: 'Play' }))
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('500 kW')
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Play' })).toBeInTheDocument()
+  expect(screen.getByTestId('factory-power')).toHaveTextContent('180 kW')
+})
+
+test('pausing keeps the moment', async () => {
+  serve({ '/summary': summary(), '/factory/day': factoryDay() })
+  open('/')
+  await userEvent.click(await screen.findByRole('button', { name: 'Play' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+  expect(screen.getByRole('button', { name: 'Back to now' })).toBeInTheDocument()
+})
+
+test('says that the day has just begun instead of showing empty numbers', async () => {
+  const day = factoryDay()
+  const midnight = '2018-03-29T00:00:00-03:00'
+  serve({
+    '/summary': summary({
+      factory_time: midnight,
+      today: { kwh: null, completeness: 0, scenario: false },
+    }),
+    '/factory/day': { ...day, midnight },
+  })
+  open('/')
+  expect(await screen.findByText('The day has just begun')).toBeInTheDocument()
+  expect(screen.queryByText(/of today's data received/)).not.toBeInTheDocument()
+})

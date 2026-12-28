@@ -15,7 +15,7 @@
     "sync-reports": "cp ../analysis/reports/*.json src/reports/"
   },
   "dependencies": {
-    "@fontsource-variable/source-sans-3": "^6.0.1",
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
     "@tanstack/react-query": "^5.109.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

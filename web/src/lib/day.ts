@@ -5,7 +5,6 @@ export const HOUR_MS = 60 * 60_000
 
 /** Below this a machine only shows sensor noise. */
 const NOISE_KW = 0.5
-const SPACE = 2
 const THINNEST = 2
 
 const COLORS: Record<string, string> = {
@@ -13,6 +12,10 @@ const COLORS: Record<string, string> = {
   'pelletizer-2': 'var(--color-machine-2)',
 }
 const OTHERS = 'var(--color-machine-3)'
+
+export function groupOf(slug: string): string {
+  return slug in COLORS ? slug : 'others'
+}
 
 /** The same colour for a machine on every page. The four small machines share one. */
 export function machineColor(slug: string): string {
@@ -61,8 +64,8 @@ export interface PowerGroup {
 export function groupPower(day: FactoryDay): PowerGroup[] {
   const groups = new Map<string, { name: string; members: (number | null)[][] }>()
   for (const { slug, name, kw } of day.machines) {
-    const own = slug in COLORS
-    const key = own ? slug : 'others'
+    const key = groupOf(slug)
+    const own = key === slug
     const group = groups.get(key) ?? { name: own ? name : 'Fans and contactors', members: [] }
     group.members.push(kw)
     groups.set(key, group)
@@ -104,28 +107,41 @@ export function expectedSoFar(day: FactoryDay, now: number): number | null {
   )
 }
 
-export interface Branch {
-  /** Middle of the wire at the supply and at the machine. */
+export interface Wire {
+  /** Middle and thickness where the wire leaves the stack of the chart. */
   from: number
-  to: number
   thickness: number
+  /** Middle and thickness at the row of the machine. */
+  to: number
+  end: number
 }
 
-/** Wires leave the supply as one bundle and end at the middle of their machine's row. */
-export function branches(
+/** Continues the stacked power at one moment as one wire per machine. */
+export function wiresFrom(
   powers: (number | null)[],
-  { scaleKw, bundle, row }: { scaleKw: number; bundle: number; row: number },
-): Branch[] {
-  const thickness = powers.map((kw) =>
-    hasPower(kw) ? Math.max(THINNEST, (kw / scaleKw) * bundle) : 0,
+  { pxPerKw, base, row, taper }: { pxPerKw: number; base: number; row: number; taper: number },
+): Wire[] {
+  let y = base
+  return powers
+    .map((_, i) => {
+      const at = powers.length - 1 - i
+      const power = powers[at] ?? null
+      const thickness = hasPower(power) ? power * pxPerKw : 0
+      const from = y - thickness / 2
+      y -= thickness
+      const end = thickness > 0 ? Math.max(THINNEST, thickness * taper) : 0
+      return { from, thickness, to: (at + 0.5) * row, end }
+    })
+    .reverse()
+}
+
+/** The top of the chart: the highest measured or expected power up to now. */
+export function peakKw(day: FactoryDay): number {
+  const totals = Array.from({ length: slotCount(day) }, (_, slot) =>
+    day.machines.reduce((total, m) => total + (m.kw[slot] ?? 0), 0),
   )
-  const height = thickness.reduce((a, t) => a + t, 0) + SPACE * (powers.length - 1)
-  let y = (powers.length * row - height) / 2
-  return thickness.map((t, i) => {
-    const from = y + t / 2
-    y += t + SPACE
-    return { from, to: (i + 0.5) * row, thickness: t }
-  })
+  const hours = (slotTime(day, slotCount(day)) - Date.parse(day.midnight!)) / HOUR_MS
+  return Math.max(10, ...totals, ...(day.expected_kw ?? []).slice(0, Math.ceil(hours))) * 1.02
 }
 
 export interface Example {

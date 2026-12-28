@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle, Section } from '../components/Page'
 import alerts from '../reports/alerts.json'
 import quality from '../reports/data_quality.json'
 import forecast from '../reports/forecast.json'
@@ -28,18 +29,20 @@ export function About() {
   const average = Math.round((coverage.reduce((a, b) => a + b, 0) / coverage.length) * 100)
   return (
     <article className="leading-relaxed">
-      <h1 className="text-3xl leading-tight font-semibold">About the data</h1>
-      <p className="mt-4 max-w-prose">
-        Kawatt shows how much energy each machine in a factory uses, and points out when something
-        is unusual. This demo replays real measurements from an animal feed factory in Brazil,
-        recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
-        and ten times faster while every machine is off. The replay restarts after about 35 minutes.
-      </p>
-      <p className="mt-3 max-w-prose">
-        Two events are made up, so there is always something to see: Pelletizer 1 uses 30% more
-        power on 27 March, and Exhaust Fan 2 runs in the evening of 28 March. The app labels their
-        alerts, power and energy as simulated, and the forecast ignores them.
-      </p>
+      <PageTitle title="About the data">
+        <p>
+          Kawatt shows how much energy each machine in a factory uses, and points out when something
+          is unusual. This demo replays real measurements from an animal feed factory in Brazil,
+          recorded from October 2017 to April 2018. Fifteen factory minutes pass every five seconds,
+          and ten times faster while every machine is off. The replay restarts after about 35
+          minutes.
+        </p>
+        <p>
+          Two events are made up, so there is always something to see: Pelletizer 1 uses 30% more
+          power on 27 March, and Exhaust Fan 2 runs in the evening of 28 March. The app labels their
+          alerts, power and energy as simulated, and the forecast ignores them.
+        </p>
+      </PageTitle>
 
       <Section title="Source">
         <p className="max-w-prose">
@@ -127,15 +130,6 @@ export function About() {
         </p>
       </Section>
     </article>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-10 grid gap-x-12 gap-y-3 border-t border-line pt-8 lg:grid-cols-[14rem_1fr]">
-      <h2 className="text-lg leading-snug font-semibold">{title}</h2>
-      <div className="min-w-0">{children}</div>
-    </section>
   )
 }
 

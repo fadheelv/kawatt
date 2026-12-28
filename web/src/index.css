@@ -1,9 +1,9 @@
-@import '@fontsource-variable/source-sans-3/wght.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
 @import 'tailwindcss';
 
 /* Black on white. Colour only says which machine it is, and red only says something is wrong. */
 @theme {
-  --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --color-paper: #ffffff;
   --color-shade: #f3f4f5;
   --color-line: #d8dbde;
@@ -18,7 +18,6 @@
 
 :root {
   color-scheme: light;
-  font-size: 106.25%; /* Source Sans is small for its size. */
   font-variant-numeric: tabular-nums;
 }
 
@@ -32,28 +31,13 @@ body {
   outline-offset: 2px;
 }
 
-/* Where the wires fan out from the supply to the machines. */
-.fan {
-  --fan: 2.5rem;
-}
-@media (width >= 40rem) {
-  .fan {
-    --fan: 8rem;
-  }
-}
-@media (width >= 75rem) {
-  .fan {
-    --fan: 13rem;
-  }
-}
-
-.branch {
-  transition:
-    d 500ms ease-out,
-    fill 300ms;
+.branch,
+.layer {
+  transition: opacity 150ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  .branch {
+  .branch,
+  .layer {
     transition: none;
   }
 }

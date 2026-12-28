@@ -88,3 +88,20 @@ test('empty list explains itself', async () => {
   open('/alerts')
   expect(await screen.findByText('No alerts in this replay yet')).toBeInTheDocument()
 })
+
+test('alerts are grouped by the day they began', async () => {
+  serve({
+    '/summary': summary(),
+    '/alerts': {
+      items: [
+        alert({ id: 3 }),
+        alert({ id: 2, opened_at: '2018-03-28T12:00:00Z' }),
+        alert({ id: 1, opened_at: '2018-03-27T17:15:00Z' }),
+      ],
+      next_cursor: null,
+    },
+  })
+  open('/alerts')
+  const days = await screen.findAllByRole('heading', { level: 2 })
+  expect(days.map((d) => d.textContent)).toEqual(['Wed 28 Mar', 'Tue 27 Mar'])
+})

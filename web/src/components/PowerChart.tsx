@@ -15,7 +15,7 @@ import { formatFactoryHour, formatFactoryTime, formatKw } from '../lib/format'
 
 const SLOT_MS = 15 * 60 * 1000
 const COLORS = {
-  usual: 'var(--color-ink-soft)',
+  usual: 'var(--color-ink)',
   limit: 'var(--color-alert)',
 }
 
@@ -73,7 +73,7 @@ export function PowerChart({
   return (
     <figure>
       <figcaption className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Key color={color} width={3} label="Power" />
+        <Key color={color} width={8} label="Power" />
         {hasUsual && <Key color={COLORS.usual} width={2} label="Usual" />}
         {hasLimit && <Key color={COLORS.limit} width={2} dashed label="Alert limit" />}
         {periods.length > 0 && (
@@ -84,11 +84,11 @@ export function PowerChart({
         )}
       </figcaption>
       <div
-        className="h-80"
+        className="h-96"
         role="img"
         aria-label="Power over time in kW. The table below lists energy by day."
       >
-        <ResponsiveContainer initialDimension={{ width: 800, height: 320 }}>
+        <ResponsiveContainer initialDimension={{ width: 800, height: 384 }}>
           <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid syncWithTicks vertical={false} stroke="var(--color-line)" />
             {periods.map(([from, to]) => (
@@ -108,14 +108,14 @@ export function PowerChart({
               domain={['dataMin', 'dataMax']}
               ticks={ticksFor(rows, ticks)}
               tickFormatter={tickLabel}
-              tick={{ fontSize: 14, fill: 'var(--color-ink-soft)' }}
+              tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
               stroke="var(--color-line-dark)"
             />
             <YAxis
               width={40}
               domain={[0, largest * 1.02]}
               ticks={gridLines(largest)}
-              tick={{ fontSize: 14, fill: 'var(--color-ink-soft)' }}
+              tick={{ fontSize: 13, fill: 'var(--color-ink-soft)' }}
               axisLine={false}
               tickLine={false}
             />
@@ -129,9 +129,19 @@ export function PowerChart({
             <Area
               dataKey="kw"
               fill={color}
-              fillOpacity={0.12}
+              fillOpacity={1}
+              type="stepAfter"
               stroke="none"
               activeDot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              className="power-line"
+              type="stepAfter"
+              dataKey="kw"
+              stroke={color}
+              strokeWidth={1}
+              dot={false}
               isAnimationActive={false}
             />
             <Line
@@ -146,14 +156,6 @@ export function PowerChart({
               stroke={COLORS.limit}
               strokeWidth={2}
               strokeDasharray="6 4"
-              dot={false}
-              isAnimationActive={false}
-            />
-            <Line
-              className="power-line"
-              dataKey="kw"
-              stroke={color}
-              strokeWidth={2}
               dot={false}
               isAnimationActive={false}
             />
@@ -182,7 +184,7 @@ function Key(props: { color: string; width: number; dashed?: boolean; label: str
 
 function Readout({ row }: { row: Row }) {
   return (
-    <div className="border border-line-dark bg-shade px-3 py-2 text-sm">
+    <div className="rounded-md border border-ink bg-paper px-3 py-2 text-sm">
       <p className="text-ink-soft">{formatFactoryTime(new Date(row.t).toISOString())}</p>
       <p className="font-semibold">{row.kw === null ? 'No reading' : formatKw(row.kw)}</p>
       {row.usual_kw !== null && <p>Usual {formatKw(row.usual_kw)}</p>}

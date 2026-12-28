@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import { factoryDay } from '../test/data'
 import {
-  branches,
   expectedSoFar,
   gridLines,
   groupPower,
@@ -9,6 +8,7 @@ import {
   slotAt,
   slotTime,
   totalAt,
+  wiresFrom,
   workedExample,
 } from './day'
 
@@ -67,18 +67,13 @@ test('neighbouring marked slots become one period', () => {
   ])
 })
 
-test('branches leave the supply side by side and as thick as their power', () => {
-  const rows = branches([300, 150, null, 0], { scaleKw: 600, bundle: 120, row: 60 })
-  expect(rows.map((r) => r.thickness)).toEqual([60, 30, 0, 0])
-  // The second starts where the first ends, with a small space between them.
-  expect(rows[1]!.from - rows[1]!.thickness / 2).toBeGreaterThan(
-    rows[0]!.from + rows[0]!.thickness / 2,
-  )
-  expect(rows.map((r) => r.to)).toEqual([30, 90, 150, 210])
-})
-
-test('a small load stays visible', () => {
-  expect(branches([600, 2.5], { scaleKw: 600, bundle: 120, row: 60 })[1]!.thickness).toBe(2)
+test('wires continue the stack of the chart and end at the row of their machine', () => {
+  const wires = wiresFrom([300, 150, null, 0, 20], { pxPerKw: 0.5, base: 400, row: 60, taper: 0.2 })
+  expect(wires.map((w) => w.thickness)).toEqual([150, 75, 0, 0, 10])
+  // The last machine lies at the bottom of the stack, so no wires cross.
+  expect(wires.map((w) => w.from)).toEqual([240, 352.5, 390, 390, 395])
+  expect(wires.map((w) => w.to)).toEqual([30, 90, 150, 210, 270])
+  expect(wires.map((w) => w.end)).toEqual([30, 15, 0, 0, 2])
 })
 
 test('the worked example follows the last slot in which the machine ran', () => {

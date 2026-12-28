@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AlertList } from '../components/AlertList'
+import { Stat } from '../components/Page'
 import { PowerChart } from '../components/PowerChart'
 import { SimulatedLabel } from '../components/SimulatedLabel'
 import { StateNotice } from '../components/StateNotice'
@@ -63,60 +64,55 @@ export function Machine() {
   return (
     <>
       <StateNotice summary={summary.data} failed={series.isError || summary.isError} />
-      <nav aria-label="Machines" className="mb-6 flex gap-x-5 overflow-x-auto text-sm">
-        <Link to="/" className="py-1 whitespace-nowrap underline underline-offset-4">
+      <nav aria-label="Machines" className="mb-8 flex gap-x-6 overflow-x-auto text-sm">
+        <Link to="/" className="py-1 whitespace-nowrap underline-offset-6 hover:underline">
           All machines
         </Link>
-        {summary.data?.machines
-          .filter((m) => m.slug !== slug)
-          .map((m) => (
-            <Link
-              key={m.slug}
-              to={`/machines/${m.slug}`}
-              className="py-1 whitespace-nowrap text-ink-soft hover:text-ink hover:underline"
-            >
-              {m.name}
-            </Link>
-          ))}
+        {summary.data?.machines.map((m) => (
+          <Link
+            key={m.slug}
+            to={`/machines/${m.slug}`}
+            aria-current={m.slug === slug ? 'page' : undefined}
+            className="flex items-center gap-2 py-1 whitespace-nowrap underline-offset-6 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline"
+          >
+            <span className="size-2.5" style={{ background: machineColor(m.slug) }} />
+            {m.name}
+          </Link>
+        ))}
       </nav>
 
       <div>
-        <div className="flex flex-wrap justify-between gap-x-12 gap-y-5">
-          <div>
-            <h1 className="text-3xl leading-tight font-semibold">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
+            <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
               {series.data?.name ?? now?.name ?? 'Machine'}
             </h1>
             {now && !waiting && (
-              <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <StatusBadge status={now.status} />
                 {now.scenario && <SimulatedLabel />}
               </span>
             )}
           </div>
-          <dl className="flex flex-wrap gap-x-12 gap-y-4">
-            <div>
-              <dt className="font-semibold">Power now</dt>
-              <dd className="text-3xl leading-tight font-semibold">{formatKw(now?.kw ?? null)}</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Expected tomorrow</dt>
-              <dd className="text-3xl leading-tight font-semibold">
-                {formatKwh(forecast?.kwh ?? null)}
-              </dd>
-              {forecast && forecast.low !== null && forecast.high !== null && (
-                <dd className="text-sm text-ink-soft">
-                  {`Likely ${formatNumber(forecast.low)} to ${formatNumber(forecast.high)}`}
-                </dd>
-              )}
-            </div>
-          </dl>
+          <Stat label="Power now" value={formatKw(now?.kw ?? null)}>
+            {now && now.usual_kw !== null && <p>{`usually ${formatNumber(now.usual_kw)}`}</p>}
+          </Stat>
+          <Stat label="Expected tomorrow" value={formatKwh(forecast?.kwh ?? null)}>
+            {forecast && forecast.low !== null && forecast.high !== null && (
+              <p>{`Likely between ${formatNumber(forecast.low)} and ${formatNumber(forecast.high)} kWh`}</p>
+            )}
+          </Stat>
         </div>
         <section aria-labelledby="power" className="mt-10">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="power" className="text-lg font-semibold">
-              Power in kW, factory time
+              Power in kW
             </h2>
-            <div role="group" aria-label="Period" className="flex border border-line-dark">
+            <div
+              role="group"
+              aria-label="Period"
+              className="flex overflow-hidden rounded-md border border-line-dark"
+            >
               {RANGES.map((range) => (
                 <button
                   key={range.key}
@@ -156,8 +152,12 @@ export function Machine() {
           </h2>
           {recent.length > 0 ? (
             <>
+              <p className="mt-1 mb-4 text-sm text-ink-soft">Times are factory time (Brazil).</p>
               <AlertList alerts={recent} />
-              <Link to={`/alerts?machine=${slug}`} className="underline underline-offset-4">
+              <Link
+                to={`/alerts?machine=${slug}`}
+                className="mt-5 inline-block font-medium underline underline-offset-4"
+              >
                 All alerts for this machine
               </Link>
             </>

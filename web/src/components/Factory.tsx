@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { FactoryDay, Summary } from '../lib/api'
 import {
   expectedSoFar,
   groupPower,
+  SLOT_MS,
   hasPower,
   lastRunning,
   machineColor,
@@ -11,6 +12,8 @@ import {
   slotCount,
   slotTime,
   totalAt,
+  wiresFrom,
+  peakKw,
 } from '../lib/day'
 import {
   formatCost,
@@ -21,17 +24,28 @@ import {
   formatPercent,
   formatRupiah,
 } from '../lib/format'
+import { useWidth } from '../lib/useWidth'
 import { DayChart } from './DayChart'
+import { Stat } from './Page'
 import { SimulatedLabel } from './SimulatedLabel'
 import { StatusBadge } from './StatusBadge'
-import { WireFan, type Load } from './WireFan'
+import { Wires, type Load } from './Wires'
 
-const ROW = 66
+const ROW = 68
+const HEAD = 48
+const WIDE = 920
+/** Thickness of a wire at its machine, compared with the stack it leaves. */
+const TAPER = 0.24
+const PLAY_MS = 90
 
 /** The whole factory at one moment: now, or any time in the last 24 hours. */
 export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }) {
   // A time and not a slot, so the moment stays the same when new data moves the window.
   const [lookedAt, setLookedAt] = useState<number | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [focus, setFocus] = useState<string | null>(null)
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const wide = width >= WIDE
   const timeline = day && slotCount(day) > 0 ? day : undefined
   const at = timeline && lookedAt !== null ? slotAt(timeline, lookedAt) : null
   const past = at !== null
@@ -49,9 +63,38 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
     : known
       ? loads.reduce((sum, l) => sum + (l.kw ?? 0), 0)
       : null
-  // A fixed scale: a quiet evening has thin wires, not the same picture as a busy morning.
+
+  useEffect(() => {
+    if (!playing || !timeline) return
+    const timer = setTimeout(() => {
+      const next = (lookedAt ?? 0) + SLOT_MS
+      const ends = next >= slotTime(timeline, slotCount(timeline) - 1)
+      setLookedAt(ends ? null : next)
+      if (ends) setPlaying(false)
+    }, PLAY_MS)
+    return () => clearTimeout(timer)
+  }, [playing, lookedAt, timeline])
+
+  function look(time: number | null) {
+    setPlaying(false)
+    setLookedAt(time)
+  }
+
+  // While the chart is there, the wires continue its stack. Otherwise they start as a bundle.
+  const rows = summary.machines.length * ROW
+  const joined = wide && timeline !== undefined
   const usual = summary.machines.reduce((sum, m) => sum + (m.usual_kw ?? 0), 0)
-  const scaleKw = Math.max(1, usual, total ?? 0)
+  const pxPerKw = joined ? rows / peakKw(timeline) : (ROW * 1.2) / Math.max(1, usual, total ?? 0)
+  const shown = joined
+    ? summary.machines.map((m) => powerOf(m.slug)?.[at ?? slotCount(timeline) - 1] ?? null)
+    : loads.map((l) => l.kw)
+  const stack = shown.reduce<number>((sum, kw) => sum + (hasPower(kw) ? kw : 0), 0)
+  const wires = wiresFrom(shown, {
+    pxPerKw,
+    base: joined ? rows : (rows + stack * pxPerKw) / 2,
+    row: ROW,
+    taper: joined ? TAPER : 1,
+  })
   const allOff = summary.machines.every((m) => m.kw !== null && !hasPower(m.kw))
   const simulated = past ? timeline!.simulated[at] : summary.machines.some((m) => m.scenario)
   const time = past ? new Date(slotTime(timeline!, at)).toISOString() : summary.factory_time
@@ -64,35 +107,28 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
 
   return (
     <>
-      {allOff && <AllOff day={timeline} onLook={setLookedAt} />}
-      <div className="grid gap-y-8 lg:grid-cols-[17rem_1fr]">
-        <div className="grid content-between gap-x-6 gap-y-6 grid-cols-2 sm:grid-cols-3 lg:grid-cols-1">
-          <section className="col-span-2 sm:col-span-1">
-            <h1 className="font-semibold">Factory power</h1>
-            <p
-              data-testid="factory-power"
-              className="text-5xl leading-tight font-semibold whitespace-nowrap"
-            >
-              {formatKw(total)}
-            </p>
+      {allOff && <AllOff day={timeline} onLook={look} />}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-1">
+          <Stat large testId="factory-power" label={<h1>Factory power</h1>} value={formatKw(total)}>
             {time && (
-              <Note>
+              <p>
                 <time dateTime={time}>{formatFactoryTime(time)}</time> factory time
-              </Note>
+              </p>
             )}
-            <p className="mt-1 min-h-8">
+            <p className="text-base text-ink">
               {past ? (
                 <button
                   type="button"
-                  onClick={() => setLookedAt(null)}
-                  className="cursor-pointer font-semibold underline underline-offset-4"
+                  onClick={() => look(null)}
+                  className="cursor-pointer font-medium underline underline-offset-4"
                 >
                   Back to now
                 </button>
               ) : (
                 <Link
                   to="/alerts"
-                  className={`underline underline-offset-4 ${summary.open_alerts ? 'font-semibold text-alert' : ''}`}
+                  className={`font-medium underline underline-offset-4 ${summary.open_alerts ? 'text-alert' : ''}`}
                 >
                   {summary.open_alerts
                     ? `${summary.open_alerts} open ${summary.open_alerts === 1 ? 'alert' : 'alerts'}`
@@ -101,41 +137,118 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
               )}
             </p>
             {/* Keeps its height, so the chart stays still while the visitor moves along it. */}
-            <div className="min-h-5">{simulated && <Note>Includes simulated power</Note>}</div>
-          </section>
-          <section>
-            <h2 className="font-semibold">Used today</h2>
-            <p className="text-2xl leading-tight font-semibold sm:text-3xl">
-              {formatKwh(today.kwh)}
-            </p>
-            {expected !== null && <Note>{`${formatKwh(expected)} was expected by now`}</Note>}
-            <Note>{`${formatPercent(today.completeness)} of today's data received`}</Note>
-            {today.scenario && <Note>Includes simulated energy</Note>}
-            {tariff !== null && today.kwh !== null && (
-              <Note>{`About ${formatCost(today.kwh, tariff)} at ${formatRupiah(tariff)} per kWh`}</Note>
-            )}
-          </section>
-          <section>
-            <h2 className="font-semibold">Expected tomorrow</h2>
-            <p className="text-2xl leading-tight font-semibold sm:text-3xl">
-              {formatKwh(tomorrow?.kwh ?? null)}
-            </p>
-            <Note>
-              {!tomorrow
-                ? 'Not enough data yet'
-                : tomorrow.low !== null && tomorrow.high !== null
-                  ? `Likely between ${formatNumber(tomorrow.low)} and ${formatNumber(tomorrow.high)} kWh`
-                  : 'Estimate'}
-            </Note>
-          </section>
+            <p className="min-h-5">{simulated && 'Includes simulated power'}</p>
+          </Stat>
         </div>
+        <Stat label={<h2>Used today</h2>} value={formatKwh(today.kwh)}>
+          {today.kwh === null && !expected ? (
+            <p>The day has just begun</p>
+          ) : (
+            <>
+              {expected !== null && <p>{`${formatKwh(expected)} was expected by now`}</p>}
+              <p>{`${formatPercent(today.completeness)} of today's data received`}</p>
+            </>
+          )}
+          {today.scenario && <p>Includes simulated energy</p>}
+          {tariff !== null && today.kwh !== null && (
+            <p>{`About ${formatCost(today.kwh, tariff)} at ${formatRupiah(tariff)} per kWh`}</p>
+          )}
+        </Stat>
+        <Stat label={<h2>Expected tomorrow</h2>} value={formatKwh(tomorrow?.kwh ?? null)}>
+          <p>
+            {!tomorrow
+              ? 'Not enough data yet'
+              : tomorrow.low !== null && tomorrow.high !== null
+                ? `Likely between ${formatNumber(tomorrow.low)} and ${formatNumber(tomorrow.high)} kWh`
+                : 'Estimate'}
+          </p>
+        </Stat>
+      </div>
 
-        <div className="fan relative">
-          <div className="absolute left-0 w-(--fan) border-l-3 border-ink">
-            <WireFan loads={loads} scaleKw={scaleKw} row={ROW} />
+      {timeline && (
+        <div className="mt-10 mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <h2 className="text-lg font-semibold">Last 24 hours</h2>
+          <button
+            type="button"
+            onClick={() => {
+              if (!playing) setLookedAt(at === null ? slotTime(timeline, 0) : lookedAt)
+              setPlaying(!playing)
+            }}
+            className="flex cursor-pointer items-center gap-2 rounded-md bg-ink px-3.5 py-1.5 text-sm font-medium text-paper hover:bg-ink-soft"
+          >
+            <svg viewBox="0 0 12 12" className="size-3" fill="currentColor" aria-hidden="true">
+              <path d={playing ? 'M1 1h3.5v10H1zM7.5 1H11v10H7.5z' : 'M2 .5 11.5 6 2 11.5z'} />
+            </svg>
+            {playing ? 'Pause' : 'Play'}
+          </button>
+          <p className="text-sm text-ink-soft">Or move along the chart to look back.</p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm lg:ml-auto">
+            {/* Beside the chart, the wires already lead to the names. */}
+            {!wide &&
+              groupPower(timeline).map((g) => (
+                <li key={g.key} className="flex items-center gap-2">
+                  <span className="size-3" style={{ background: g.color }} aria-hidden="true" />
+                  {g.name}
+                </li>
+              ))}
+            {/* The line starts at midnight. */}
+            {timeline.expected_kw && !!expected && (
+              <li className="flex items-center gap-2">
+                <span className="w-5 border-t-2 border-dashed border-ink" aria-hidden="true" />
+                Expected
+              </li>
+            )}
+            {timeline.simulated.includes(true) && (
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-5 bg-line-dark" aria-hidden="true" />
+                Includes a simulation
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      <div
+        ref={ref}
+        className={
+          joined
+            ? 'grid grid-cols-[1fr_clamp(4.5rem,11vw,9rem)_26rem]'
+            : 'grid grid-cols-[2.5rem_1fr] gap-y-8 sm:grid-cols-[8rem_1fr]'
+        }
+      >
+        {timeline && (
+          <div className={joined ? '' : 'col-span-2'}>
+            <DayChart
+              day={timeline}
+              at={at}
+              top={joined ? HEAD : 22}
+              plot={joined ? rows : 210}
+              wired={joined}
+              focus={focus}
+              onLook={(slot) => look(slot === null ? null : slotTime(timeline, slot))}
+            />
           </div>
+        )}
+        <div
+          className={joined ? '' : 'border-l-3 border-ink'}
+          style={{ height: joined ? undefined : rows, paddingTop: joined ? HEAD : 0 }}
+        >
+          <Wires loads={loads} wires={wires} height={rows} focus={focus} />
+        </div>
+        <div>
           <h2 className="sr-only">Machines</h2>
-          <ul className="ml-(--fan)">
+          {joined && (
+            <div
+              className="grid grid-cols-[1fr_5.5rem_5.5rem] items-end gap-x-3 px-3 pb-3 text-sm text-ink-soft"
+              style={{ height: HEAD }}
+              aria-hidden="true"
+            >
+              <span>Machine</span>
+              <span className="text-right">Today</span>
+              <span className="text-right">{past ? 'Power then' : 'Power now'}</span>
+            </div>
+          )}
+          <ul onPointerLeave={() => setFocus(null)}>
             {summary.machines.map((machine, i) => {
               const { kw } = loads[i]!
               const used = energyOf(machine.slug)
@@ -143,7 +256,12 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
                 <li key={machine.slug} style={{ height: ROW }}>
                   <Link
                     to={`/machines/${machine.slug}`}
-                    className="group grid h-full grid-cols-[1fr_auto] items-center gap-x-4 pl-3 hover:bg-shade sm:grid-cols-[1fr_7rem_7rem] sm:px-4"
+                    onPointerEnter={(event) =>
+                      event.pointerType === 'mouse' && setFocus(machine.slug)
+                    }
+                    onFocus={() => setFocus(machine.slug)}
+                    onBlur={() => setFocus(null)}
+                    className="group grid h-full grid-cols-[1fr_auto] items-center gap-x-3 rounded-md pl-3 hover:bg-shade sm:grid-cols-[1fr_5.5rem_5.5rem] sm:px-3"
                   >
                     <span className="min-w-0 leading-snug">
                       <span className="block font-semibold group-hover:underline">
@@ -181,38 +299,6 @@ export function Factory({ summary, day }: { summary: Summary; day?: FactoryDay }
           </ul>
         </div>
       </div>
-
-      {timeline && (
-        <section className="mt-12">
-          <h2 className="font-semibold">Power in kW, last 24 hours</h2>
-          <p className="text-ink-soft">Move along the chart to look back in time.</p>
-          <ul className="mt-3 mb-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-            {groupPower(timeline).map((g) => (
-              <li key={g.key} className="flex items-center gap-2">
-                <span className="size-3" style={{ background: g.color }} aria-hidden="true" />
-                {g.name}
-              </li>
-            ))}
-            {timeline.expected_kw && (
-              <li className="flex items-center gap-2">
-                <span className="w-5 border-t-2 border-dashed border-ink" aria-hidden="true" />
-                Expected
-              </li>
-            )}
-            {timeline.simulated.includes(true) && (
-              <li className="flex items-center gap-2">
-                <span className="h-1.5 w-5 bg-line-dark" aria-hidden="true" />
-                Includes a simulation
-              </li>
-            )}
-          </ul>
-          <DayChart
-            day={timeline}
-            at={at}
-            onLook={(slot) => setLookedAt(slot === null ? null : slotTime(timeline, slot))}
-          />
-        </section>
-      )}
       <p className="mt-4 text-sm text-ink-soft">
         Estimated 3-phase total of six machines. The sensors measured one phase.
       </p>
@@ -241,10 +327,6 @@ function AllOff({ day, onLook }: { day?: FactoryDay; onLook: (time: number) => v
       )}
     </p>
   )
-}
-
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-ink-soft">{children}</p>
 }
 
 function Small({ children }: { children: ReactNode }) {

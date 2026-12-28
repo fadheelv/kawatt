@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { PageTitle, Section, Stat } from '../components/Page'
 import { StateNotice } from '../components/StateNotice'
 import { SimulatedLabel } from '../components/SimulatedLabel'
 import { StatusBadge } from '../components/StatusBadge'
@@ -43,27 +44,26 @@ export function HowItWorks() {
   return (
     <article>
       <StateNotice summary={summary.data} failed={summary.isError} />
-      <header>
-        <h1 className="text-3xl leading-tight font-semibold">How it works</h1>
-        <p className="mt-2 max-w-prose leading-relaxed">
+      <PageTitle title="How it works">
+        <p>
           From a sensor on a machine to an alert on this page. The counts, the alert and the
           forecast below come from the replay.
         </p>
-        {stats?.replay_from && (
-          <>
-            <dl className="mt-6 flex flex-wrap gap-x-14 gap-y-4">
-              <Figure label="Readings stored" value={stats.readings} />
-              <Figure label="15-minute slots calculated" value={stats.slots} />
-              <Figure label="Alerts raised" value={stats.alerts} />
-            </dl>
-            <p className="mt-2 text-sm text-ink-soft">
-              {`Since the replay began at ${formatFactoryTime(stats.replay_from)}, factory time`}
-            </p>
-          </>
-        )}
-      </header>
+      </PageTitle>
+      {stats?.replay_from && (
+        <div className="mb-10">
+          <div className="flex flex-wrap gap-x-14 gap-y-4">
+            <Stat label="Readings stored" value={count(stats.readings)} />
+            <Stat label="15-minute slots calculated" value={count(stats.slots)} />
+            <Stat label="Alerts raised" value={count(stats.alerts)} />
+          </div>
+          <p className="text-sm text-ink-soft">
+            {`Since the replay began at ${formatFactoryTime(stats.replay_from)}, factory time`}
+          </p>
+        </div>
+      )}
 
-      <div className="mt-12 leading-relaxed">
+      <div className="leading-relaxed">
         <ol>
           <Step
             title="Sensors send readings"
@@ -120,16 +120,12 @@ export function HowItWorks() {
             </p>
           </Step>
         </ol>
-        <p className="max-w-prose">
-          Storing a batch, calculating its energy, checking the rules and making the forecast happen
-          in one database transaction. Either all of it is saved, or none.
-        </p>
-      </div>
-
-      <div className="mt-12 grid gap-x-16 gap-y-10 leading-relaxed lg:grid-cols-2">
-        <section>
-          <h2 className="text-lg font-semibold">When something goes wrong</h2>
-          <dl className="mt-4 divide-y divide-line">
+        <Section title="When something goes wrong">
+          <dl className="grid gap-x-12 gap-y-5 sm:grid-cols-2">
+            <Case title="Only half of the work succeeds">
+              Storing a batch, calculating its energy, checking the rules and making the forecast
+              happen in one database transaction. Either all of it is saved, or none.
+            </Case>
             <Case title="A batch arrives twice">
               Sending a batch twice changes nothing. A test sends the whole replay twice and
               compares the energy with the recording.
@@ -145,10 +141,9 @@ export function HowItWorks() {
               The sensor program sends the same batch again after 1, 2, 4 and up to 60 seconds.
             </Case>
           </dl>
-        </section>
-        <section>
-          <h2 className="text-lg font-semibold">Built with</h2>
-          <dl className="mt-4 divide-y divide-line">
+        </Section>
+        <Section title="Built with">
+          <dl className="grid gap-x-12 gap-y-5 sm:grid-cols-2">
             <Case title="Server">Python, FastAPI, SQLAlchemy and PostgreSQL</Case>
             <Case title="Web app">React, TypeScript, Tailwind CSS and TanStack Query</Case>
             <Case title="Analysis">pandas and scikit-learn</Case>
@@ -158,41 +153,32 @@ export function HowItWorks() {
           </dl>
           <a
             href={SOURCE_CODE}
-            className="mt-4 inline-block font-semibold underline underline-offset-4"
+            className="mt-6 inline-block rounded-md bg-ink px-4 py-2 font-medium text-paper hover:bg-ink-soft"
           >
             Read the source code
           </a>
-        </section>
+        </Section>
       </div>
     </article>
   )
 }
 
-function Figure({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <dt className="font-semibold">{label}</dt>
-      <dd className="text-3xl leading-tight font-semibold">{count(value)}</dd>
-    </div>
-  )
-}
-
 function Step(props: { title: string; exhibit?: ReactNode; children: ReactNode }) {
-  const { title, exhibit, children } = props
   return (
-    <li className="grid gap-x-16 gap-y-3 border-t border-line py-7 lg:grid-cols-2">
-      <div className="max-w-prose">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <div className="mt-1">{children}</div>
-      </div>
-      {exhibit && <div className="min-w-0">{exhibit}</div>}
+    <li>
+      <Section title={props.title}>
+        <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
+          {props.children}
+          {props.exhibit && <div className="min-w-0">{props.exhibit}</div>}
+        </div>
+      </Section>
     </li>
   )
 }
 
 function Exhibit(props: { title: string; testId?: string; children: ReactNode }) {
   return (
-    <figure data-testid={props.testId} className="bg-shade px-4 py-3">
+    <figure data-testid={props.testId} className="rounded-md bg-shade px-4 py-3">
       <figcaption className="text-sm text-ink-soft">{props.title}</figcaption>
       {props.children}
     </figure>
@@ -278,7 +264,7 @@ function ExpectedHours({ day, hours }: { day: FactoryDay; hours: number[] }) {
 
 function Case({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="py-3">
+    <div>
       <dt className="font-semibold">{title}</dt>
       <dd className="text-ink-soft">{children}</dd>
     </div>

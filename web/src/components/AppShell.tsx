@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { SOURCE_CODE } from '../lib/links'
+import { Logo } from './Logo'
 import { DemoBanner } from './DemoBanner'
 
 const PAGES = [
@@ -18,9 +19,13 @@ export function AppShell() {
   return (
     <>
       <DemoBanner />
-      <div className="mx-auto flex min-h-[calc(100dvh-2.25rem)] max-w-5xl flex-col px-4 sm:px-6">
-        <header className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 pt-6 pb-8">
-          <NavLink to="/" className="text-2xl font-bold">
+      <div className="mx-auto flex min-h-[calc(100dvh-2.25rem)] max-w-[76rem] flex-col px-4 sm:px-6">
+        <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 pt-6 pb-10">
+          <NavLink
+            to="/"
+            className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight"
+          >
+            <Logo />
             Kawatt
           </NavLink>
           <nav
@@ -32,7 +37,7 @@ export function AppShell() {
                 key={to}
                 to={to}
                 end
-                className="py-1 underline-offset-6 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline"
+                className="py-1 underline-offset-6 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline aria-[current=page]:decoration-2"
               >
                 {label}
               </NavLink>
