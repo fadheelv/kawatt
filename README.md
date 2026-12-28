@@ -88,4 +88,4 @@ To rebuild the data files and reports from the raw dataset, follow [analysis/REA
 
 ## Data
 
-P. Bandeira de Mello Martins, V. Barbosa Nascimento, A. R. de Freitas, P. Bittencourt e Silva and R. Guimarães Duarte Pinto, *Industrial Machines Dataset for Electrical Load Disaggregation* (IMDELD), IEEE Dataport, [doi:10.21227/cg5v-dk02](https://doi.org/10.21227/cg5v-dk02), Creative Commons Attribution. This repository contains a cleaned version, averaged per minute and per 15 minutes.
+P. Bandeira de Mello Martins, V. Barbosa Nascimento, A. R. de Freitas, P. Bittencourt e Silva and R. Guimarães Duarte Pinto, *Industrial Machines Dataset for Electrical Load Disaggregation* (IMDELD), IEEE DataPort, 2018, [doi:10.21227/cg5v-dk02](https://doi.org/10.21227/cg5v-dk02), Creative Commons Attribution. This repository contains a cleaned version, averaged per minute and per 15 minutes.
