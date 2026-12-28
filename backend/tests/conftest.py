@@ -1,14 +1,19 @@
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, make_url, text
 from sqlalchemy.orm import Session
 
 from alembic import command
-from kawatt.db import make_engine
+from kawatt.config import Settings
+from kawatt.db import get_session, make_engine
+from kawatt.main import create_app
+from kawatt.models import Machine
 
 BACKEND = Path(__file__).resolve().parent.parent
 TEST_URL = os.environ.get(
@@ -42,3 +47,103 @@ def session(engine: Engine) -> Iterator[Session]:
         with Session(connection, join_transaction_mode="create_savepoint") as s:
             yield s
         outer.rollback()
+
+
+API_KEY = "test-key-long-enough"
+RUN_START = datetime(2018, 3, 28, 12, tzinfo=UTC)  # Wednesday, 09:00 at the factory
+SLUGS = (
+    "pelletizer-1",
+    "pelletizer-2",
+    "exhaust-fan-1",
+    "exhaust-fan-2",
+    "contactor-1",
+    "contactor-2",
+)
+
+
+def make_machines() -> dict[str, Machine]:
+    return {
+        slug: Machine(
+            slug=slug,
+            name=slug.replace("-", " ").title(),
+            kind=slug.rsplit("-", 1)[0],
+            on_threshold_kw=1.0,
+            high_usage_enabled=not slug.startswith("contactor"),
+        )
+        for slug in SLUGS
+    }
+
+
+@pytest.fixture
+def machines(session: Session) -> dict[str, Machine]:
+    rows = make_machines()
+    session.add_all(rows.values())
+    session.commit()
+    return rows
+
+
+def make_settings() -> Settings:
+    return Settings(
+        _env_file=None,
+        database_url=TEST_URL,
+        ingest_api_key=API_KEY,
+        web_origin="https://kawatt.test",
+        tariff_idr_per_kwh=None,
+    )
+
+
+@pytest.fixture
+def client(session: Session, machines) -> Iterator[TestClient]:
+    app = create_app(make_settings())
+    app.dependency_overrides[get_session] = lambda: session
+    with TestClient(app, headers={"X-API-Key": API_KEY}) as c:
+        yield c
+
+
+@pytest.fixture
+def committing_client(engine: Engine) -> Iterator[TestClient]:
+    """A client with one database session per request, for tests that need real commits."""
+
+    def own_session() -> Iterator[Session]:
+        with Session(engine) as s:
+            yield s
+
+    app = create_app(make_settings())
+    app.dependency_overrides[get_session] = own_session
+    try:
+        with Session(engine) as s:
+            s.add_all(make_machines().values())
+            s.commit()
+        with TestClient(app, headers={"X-API-Key": API_KEY}) as c:
+            yield c
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("TRUNCATE machines, replay_runs CASCADE"))
+
+
+@pytest.fixture
+def run(client: TestClient) -> int:
+    response = client.post("/runs", json={"start": RUN_START.isoformat()})
+    assert response.status_code == 201
+    return response.json()["run_id"]
+
+
+def make_batch(run_id: int, start=RUN_START, minutes=15, watts=20_000.0, slugs=SLUGS, **extra):
+    """One reading per machine and minute, with the clock at the end of the last minute."""
+    readings = [
+        {
+            "machine": slug,
+            "ts": (start + timedelta(minutes=i)).isoformat(),
+            "power_w": watts,
+            "scenario": False,
+        }
+        for i in range(minutes)
+        for slug in slugs
+    ]
+    clock = (start + timedelta(minutes=minutes)).isoformat()
+    return {"run_id": run_id, "clock": clock, "readings": readings, **extra}
+
+
+@pytest.fixture
+def batch():
+    return make_batch
